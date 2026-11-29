@@ -127,6 +127,9 @@ services:
       - app
     environment:
 {{ app_environment() }}
+{% if 'RUN_MIGRATIONS' not in fla_ctx.additional_env %}
+      RUN_MIGRATIONS: "false" # only the app container migrates
+{% endif %}
     volumes:
 {{ app_volumes() }}
     extra_hosts:
@@ -155,6 +158,9 @@ services:
       - app
     environment:
 {{ app_environment() }}
+{% if 'RUN_MIGRATIONS' not in fla_ctx.additional_env %}
+      RUN_MIGRATIONS: "false" # only the app container migrates
+{% endif %}
     volumes:
 {{ app_volumes() }}
     extra_hosts:
