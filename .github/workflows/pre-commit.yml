@@ -3,6 +3,7 @@ name: pre-commit
 
 on:
   push:
+    branches: [main] # branches with a PR are covered by pull_request
   pull_request:
 
 permissions:
