@@ -34,18 +34,19 @@
       register: firth_laravel_app_bind_mount_dirs
 
     # Volumes with an explicit mode (setgid dirs) are read by nginx via the app group. setgid only affects
-    # files created from now on, so give existing contents the group too. Group only: no 'mode', so file
+    # files created from now on, so give existing contents the group too. Group only, so file
     # modes are left alone (a regenerated file is chmodded 0640 by the app and must already be in the group).
+    # Not ansible.builtin.file with recurse: this runs as root over a container-writable directory, and that
+    # follows symlinks out of it. chgrp -P never traverses them, and -h changes the link, not its target.
     - name: Ensure existing contents of setgid bind-mount directories have the app group for {{ fla_ctx.name }}
-      ansible.builtin.file:
-        path: "{{ vol.src }}"
-        state: directory
-        recurse: true
-        group: "{{ fla_ctx.system_user }}"
+      ansible.builtin.command:
+        argv: [chgrp, -R, -P, -h, -c, "{{ fla_ctx.system_user }}", "{{ vol.src }}"]
       loop: "{{ fla_ctx.additional_volumes | selectattr('src', 'defined') | selectattr('mode', 'defined') | list }}"
       loop_control:
         loop_var: vol
       when: vol.manage_owner | default(true)
+      register: firth_laravel_app_setgid_group
+      changed_when: firth_laravel_app_setgid_group.stdout | length > 0
 
     # The recurse above can't set setgid on directories only (a mode would hit files too), so subdirectories
     # that predate the setgid parent get it here; ones created later inherit it from their parent.
