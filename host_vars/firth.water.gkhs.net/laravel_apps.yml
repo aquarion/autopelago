@@ -139,6 +139,7 @@ firth_laravel_app_apps:
     app_key: "{{ vault_bloom_app_key }}"
     app_name: Bloom
     ssl_snippet: bloomfeedapp
+    healthcheck_path: health # checks database and cache; needs aquarion/bloom#496 in the image
     github_repo: aquarion/bloom
     github_deploy_token: "{{ laravel_apps_deploy_token_aquarion }}"
     ghcr_username: "{{ ghcr_username }}"

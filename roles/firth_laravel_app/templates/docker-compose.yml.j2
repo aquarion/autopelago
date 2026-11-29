@@ -1,7 +1,7 @@
 # {{ ansible_managed }}
 
 {% set fla_internal_port = 9000 if fla_ctx.backend == 'fpm' else 8000 %}
-{% macro app_environment() %}
+{% macro app_environment(is_app=true) %}
       APP_NAME: "{{ fla_ctx.app_name }}"
       APP_ENV: "{{ fla_ctx.app_env }}"
       APP_KEY: "{{ fla_ctx.app_key }}"
@@ -61,8 +61,13 @@
 {% endif %}
 {% if fla_ctx.additional_env %}
 {% for key, value in fla_ctx.additional_env.items() %}
+{% if is_app or key != 'RUN_MIGRATIONS' %}
       {{ key }}: "{{ value }}"
+{% endif %}
 {% endfor %}
+{% endif %}
+{% if not is_app %}
+      RUN_MIGRATIONS: "false" # only the app container migrates, whatever additional_env says
 {% endif %}
 {% endmacro %}
 {% macro app_volumes() %}
@@ -126,7 +131,7 @@ services:
     depends_on:
       - app
     environment:
-{{ app_environment() }}
+{{ app_environment(is_app=false) }}
     volumes:
 {{ app_volumes() }}
     extra_hosts:
@@ -154,7 +159,7 @@ services:
     depends_on:
       - app
     environment:
-{{ app_environment() }}
+{{ app_environment(is_app=false) }}
     volumes:
 {{ app_volumes() }}
     extra_hosts:
