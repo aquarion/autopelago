@@ -1,0 +1,19 @@
+name: Claude Code review
+
+on:
+  pull_request:
+    types: [ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    uses: istic/shared-workflows/.github/workflows/claude-code-review.yml@main
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: read
+      id-token: write # always required, even with federation (the default)
+    with:
+      use_claude_app: true # post as the Claude GitHub App instead of github-actions[bot]
