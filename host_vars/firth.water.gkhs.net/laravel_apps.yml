@@ -337,6 +337,11 @@ firth_laravel_app_apps:
       DOCKER_PDF_LIBRARY: /mnt/rpg
       MAPS_LIBRARY: /mnt/maps
       LIBRARY_URL: https://thalium.aquarionics.com/_libris/
+      # iOS Universal Links / shared web credentials: thalium serves /.well-known/apple-app-site-association
+      # from these two values and returns 404 if either is missing or invalid. Not secrets (Apple publishes
+      # them in that file), so no vault entry. APPLE_APP_BUNDLE_IDS is comma-separated.
+      APPLE_TEAM_ID: "9DZY8VAHNM"
+      APPLE_APP_BUNDLE_IDS: "net.istic.thalium"
     additional_volumes:
       - src: "{{ laravel_apps_rpg_library_root }}/Systems"
         dest: /mnt/rpg
@@ -371,6 +376,9 @@ firth_laravel_app_apps:
         DOCKER_PDF_LIBRARY: /mnt/rpg
         MAPS_LIBRARY: /mnt/maps
         LIBRARY_URL: https://thalium.istic.dev/_libris/
+        # Same two values as production (this block does not inherit production's additional_env).
+        APPLE_TEAM_ID: "9DZY8VAHNM"
+        APPLE_APP_BUNDLE_IDS: "net.istic.thalium"
       additional_volumes:
         - src: "{{ laravel_apps_rpg_library_root }}/Systems"
           dest: /mnt/rpg
