@@ -19,9 +19,10 @@ firth_signoz_ingester_version: v0.166.0 # paired with v0.153.0 and v0.154.0 in S
 firth_signoz_mcp_root: "{{ docker_root }}/signoz-mcp"
 firth_signoz_mcp_version: v1.1.1
 # Host networking + loopback bind (port: firth_signoz_mcp_port in host_vars): the
-# MCP server reaches the SigNoz API on the
-# same localhost port nginx proxies to, and is only reachable from outside via nginx.
-firth_signoz_mcp_signoz_url: "http://127.0.0.1:8080"
+# MCP server is only reachable from outside via nginx.
+# SIGNOZ_URL is the public URL, not localhost: the OAuth sign-in form only accepts
+# this exact origin, and it is also the base for SigNoz links the MCP tools return.
+firth_signoz_mcp_signoz_url: "https://signoz.svc.istic.systems"
 firth_signoz_mcp_public_url: "https://signoz-mcp.svc.istic.systems"
 # OAuth is on so MCP clients (e.g. the Claude Code SigNoz plugin) authenticate
 # per-user with their own SigNoz service-account key; no shared API key is stored
