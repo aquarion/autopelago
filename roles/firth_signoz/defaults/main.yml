@@ -4,6 +4,16 @@ firth_signoz_group: docker
 firth_signoz_root: "{{ docker_root }}/signoz"
 firth_signoz_foundryctl_bin: "/usr/local/bin/foundryctl"
 
+# Pinned SigNoz images. foundryctl defaults both to :latest, which never moves
+# (cast only runs `docker compose up -d`, no pull) until something pulls, then
+# jumps straight to the newest release. Upgrades must step through every
+# required stop from https://signoz.io/upgrade-path/ one at a time, waiting for
+# the telemetrystore migrator to finish at each, so do not bump these by more
+# than one stop per playbook run. The ingester image also runs the migrator, so
+# keep it at the otel-collector version paired with the SigNoz release.
+firth_signoz_version: v0.154.0
+firth_signoz_ingester_version: ""
+
 # SigNoz MCP server (https://github.com/SigNoz/signoz-mcp-server), run alongside
 # the foundry-managed SigNoz stack and exposed via the firth_nginx signoz_mcp vhost.
 firth_signoz_mcp_root: "{{ docker_root }}/signoz-mcp"
