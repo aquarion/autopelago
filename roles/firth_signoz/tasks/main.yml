@@ -138,4 +138,3 @@
 
 - name: Deploy SigNoz MCP server
   ansible.builtin.import_tasks: mcp.yml
-  when: firth_signoz_mcp_enabled | bool

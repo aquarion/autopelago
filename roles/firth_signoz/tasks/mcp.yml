@@ -1,6 +1,6 @@
 ---
 - name: Deploy SigNoz MCP server
-  tags: [firth_signoz, firth_signoz_mcp]
+  tags: [firth_signoz]
   block:
     - name: Check SigNoz MCP OAuth token secret is set
       ansible.builtin.assert:
