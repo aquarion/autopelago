@@ -26,6 +26,6 @@ server {
         proxy_buffering off;
         proxy_read_timeout 300s;
 
-        proxy_pass http://127.0.0.1:{{ firth_signoz_mcp_port | default(8765) }};
+        proxy_pass http://127.0.0.1:{{ firth_signoz_mcp_port }};
     }
 }

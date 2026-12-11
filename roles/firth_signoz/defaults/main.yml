@@ -9,9 +9,9 @@ firth_signoz_foundryctl_bin: "/usr/local/bin/foundryctl"
 firth_signoz_mcp_enabled: true
 firth_signoz_mcp_root: "{{ docker_root }}/signoz-mcp"
 firth_signoz_mcp_version: v1.1.1
-# Host networking + loopback bind: the MCP server reaches the SigNoz API on the
+# Host networking + loopback bind (port: firth_signoz_mcp_port in host_vars): the
+# MCP server reaches the SigNoz API on the
 # same localhost port nginx proxies to, and is only reachable from outside via nginx.
-firth_signoz_mcp_port: 8765
 firth_signoz_mcp_signoz_url: "http://127.0.0.1:8080"
 firth_signoz_mcp_public_url: "https://signoz-mcp.svc.istic.systems"
 # OAuth is on so MCP clients (e.g. the Claude Code SigNoz plugin) authenticate
