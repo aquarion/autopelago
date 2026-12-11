@@ -189,6 +189,7 @@ firth_laravel_app_apps:
     github_deploy_token: "{{ laravel_apps_deploy_token_aquarion }}"
     ghcr_username: "{{ ghcr_username }}"
     ghcr_token: "{{ ghcr_token }}"
+    browser_otel: true # aquarion/docket bundles @istic-co/otel-browser-errors; without this the OTLP ingester 403s its CORS preflight and nothing reaches SigNoz. Staging inherits.
     mysql:
       db_name: docket
       db_user: docket
