@@ -63,6 +63,7 @@ firth_laravel_app_apps:
     app_name: Alchemistic
     ssl_snippet: istic
     github_repo: istic/alchemistic
+    browser_otel: true
     github_deploy_token: "{{ laravel_apps_deploy_token_istic }}"
     ghcr_username: "{{ ghcr_username }}"
     ghcr_token: "{{ ghcr_token }}"
@@ -90,6 +91,7 @@ firth_laravel_app_apps:
     ssl_snippet: novelathon.com
     www_redirect: true
     github_repo: istic/novelathon
+    browser_otel: true
     github_deploy_token: "{{ laravel_apps_deploy_token_istic }}"
     ghcr_username: "{{ ghcr_username }}"
     ghcr_token: "{{ ghcr_token }}"
@@ -189,6 +191,7 @@ firth_laravel_app_apps:
     github_deploy_token: "{{ laravel_apps_deploy_token_aquarion }}"
     ghcr_username: "{{ ghcr_username }}"
     ghcr_token: "{{ ghcr_token }}"
+    browser_otel: true # aquarion/docket bundles @istic-co/otel-browser-errors; without this the OTLP ingester 403s its CORS preflight and nothing reaches SigNoz. Staging inherits.
     mysql:
       db_name: docket
       db_user: docket
@@ -248,6 +251,7 @@ firth_laravel_app_apps:
     app_name: Wereabouts
     ssl_snippet: larpme
     github_repo: istic/wereabouts
+    browser_otel: true
     github_deploy_token: "{{ laravel_apps_deploy_token_istic }}"
     ghcr_username: "{{ ghcr_username }}"
     ghcr_token: "{{ ghcr_token }}"
@@ -316,6 +320,7 @@ firth_laravel_app_apps:
     ssl_snippet: aquarionics
     nginx_snippet: thalium
     github_repo: aquarion/thalium
+    browser_otel: true
     github_deploy_token: "{{ laravel_apps_deploy_token_aquarion }}"
     ghcr_username: "{{ ghcr_username }}"
     ghcr_token: "{{ ghcr_token }}"
