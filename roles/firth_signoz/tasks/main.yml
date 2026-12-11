@@ -135,3 +135,7 @@
     - name: Abort after SigNoz deploy failure
       ansible.builtin.fail:
         msg: "Cannot continue: SigNoz deploy failed."
+
+- name: Deploy SigNoz MCP server
+  ansible.builtin.import_tasks: mcp.yml
+  when: firth_signoz_mcp_enabled | bool

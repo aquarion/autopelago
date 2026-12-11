@@ -1,0 +1,31 @@
+# {{ ansible_managed }}
+
+# SigNoz MCP server (roles/firth_signoz/tasks/mcp.yml). OAuth is enabled on the
+# MCP server itself, so every request other than the OAuth/metadata endpoints
+# needs a token minted from a user's own SigNoz service-account key.
+server {
+
+    server_name             signoz-mcp.svc.istic.systems;
+
+    listen 443 ssl proxy_protocol;
+    listen [::]:443 ssl proxy_protocol;
+
+    # Matches the MCP server's default MCP_MAX_REQUEST_BYTES (4 MiB).
+    client_max_body_size 4m;
+
+    add_header X-WhyAmI SignozMcp;
+    include /etc/nginx/snippets/ssl/svc_istic_systems_ssl.conf;
+
+    location / {
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        # Streamable HTTP responses can be long-lived / streamed.
+        proxy_http_version 1.1;
+        proxy_buffering off;
+        proxy_read_timeout 300s;
+
+        proxy_pass http://127.0.0.1:{{ firth_signoz_mcp_port | default(8765) }};
+    }
+}

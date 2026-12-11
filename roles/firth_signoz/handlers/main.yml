@@ -1,0 +1,7 @@
+---
+- name: Restart SigNoz MCP
+  community.docker.docker_compose_v2:
+    project_src: "{{ firth_signoz_mcp_root }}"
+    state: present
+    recreate: always
+  become: true

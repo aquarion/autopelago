@@ -1,0 +1,60 @@
+---
+- name: Deploy SigNoz MCP server
+  tags: [firth_signoz, firth_signoz_mcp]
+  block:
+    - name: Check SigNoz MCP OAuth token secret is set
+      ansible.builtin.assert:
+        that:
+          - firth_signoz_mcp_oauth_token_secret is defined
+          - firth_signoz_mcp_oauth_token_secret | length >= 32
+        fail_msg: >-
+          firth_signoz_mcp_oauth_token_secret must be defined in vault and be at
+          least 32 bytes (e.g. `openssl rand -hex 32`).
+        quiet: true
+
+    - name: Ensure SigNoz MCP directory exists
+      ansible.builtin.file:
+        path: "{{ firth_signoz_mcp_root }}"
+        state: directory
+        owner: root
+        group: docker
+        mode: "0750"
+      become: true
+
+    - name: Template SigNoz MCP environment file
+      ansible.builtin.template:
+        src: mcp.env.j2
+        dest: "{{ firth_signoz_mcp_root }}/.env"
+        owner: root
+        group: docker
+        mode: "0640"
+      become: true
+      no_log: true
+      notify: Restart SigNoz MCP
+
+    - name: Template SigNoz MCP docker-compose.yml
+      ansible.builtin.template:
+        src: mcp-docker-compose.yml.j2
+        dest: "{{ firth_signoz_mcp_root }}/docker-compose.yml"
+        owner: root
+        group: docker
+        mode: "0640"
+      become: true
+      notify: Restart SigNoz MCP
+
+    - name: Start SigNoz MCP server
+      community.docker.docker_compose_v2:
+        project_src: "{{ firth_signoz_mcp_root }}"
+        pull: missing
+        state: present
+        recreate: auto
+      become: true
+
+  rescue:
+    - name: Debug SigNoz MCP deploy failure
+      ansible.builtin.debug:
+        var: ansible_failed_result
+
+    - name: Abort after SigNoz MCP deploy failure
+      ansible.builtin.fail:
+        msg: "Cannot continue: SigNoz MCP deploy failed."
