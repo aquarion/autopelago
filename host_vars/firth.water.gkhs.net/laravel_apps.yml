@@ -303,6 +303,7 @@ firth_laravel_app_apps:
   #   vault_thalium_staging_redis_password
   #   vault_thalium_es_user
   #   vault_thalium_es_pass
+  #   vault_thalium_staging_es_pass
   - name: thalium
     image: ghcr.io/aquarion/thalium
     image_tag: latest
@@ -364,7 +365,6 @@ firth_laravel_app_apps:
       app_url: https://thalium.istic.dev
       app_key: "{{ vault_thalium_staging_app_key }}"
       ssl_snippet: istic_dev
-      scheduler: false # staging shares prod's elasticsearch index - don't run a second scheduler against it
       mysql:
         db_name: thalium_staging
         db_user: thalium_staging
@@ -372,10 +372,17 @@ firth_laravel_app_apps:
       redis:
         username: thalium_staging
         password: "{{ vault_thalium_staging_redis_password }}"
+      # Staging has its own user, role (thalium-staging) and index, so it can't read or write production's libris index.
+      elasticsearch:
+        host: "{{ firth_elasticsearch_host }}"
+        username: thalium_staging
+        password: "{{ vault_thalium_staging_es_pass }}"
+        index_pattern: "libris-staging"
       additional_env:
         DOCKER_PDF_LIBRARY: /mnt/rpg
         MAPS_LIBRARY: /mnt/maps
         LIBRARY_URL: https://thalium.istic.dev/_libris/
+        ELASTICSEARCH_INDEX: libris-staging # must match staging's elasticsearch.index_pattern above
         # Same two values as production (this block does not inherit production's additional_env).
         APPLE_TEAM_ID: "9DZY8VAHNM"
         APPLE_APP_BUNDLE_IDS: "net.istic.thalium"
