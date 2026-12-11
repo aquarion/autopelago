@@ -9,6 +9,10 @@ Docket is the most complete reference implementation for this pattern.
 ## 1. Prerequisites
 
 - The app's Docker image must be published to GHCR (`ghcr.io/<org>/<name>`)
+- The image should set `OTEL_RESOURCE_ATTRIBUTES` itself, from build args, e.g.
+  `service.version=$APP_VERSION,deployment.environment=$APP_ENV,service.revision=$APP_PR_NUMBER,service.branch=$APP_BRANCH`.
+  The role sets `OTEL_SERVICE_NAME` and the exporter settings, but not the resource attributes: deploys
+  pull `latest`, so only the image knows which release it is. An image that doesn't set them reports no version or environment.
 - A GitHub token with `repo` and `secrets:write` scope for the repository (to upload the deploy key)
 - A GitHub token with `read:packages` scope for GHCR (shared `ghcr_token` in vault usually suffices)
 - An nginx SSL snippet in `roles/firth_nginx/templates/snippets/` matching the domain's certificate
