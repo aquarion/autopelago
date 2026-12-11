@@ -7,8 +7,12 @@ spec:
   deployment:
     flavor: compose
     mode: docker
+  signoz:
+    spec:
+      image: "signoz/signoz:{{ firth_signoz_version }}"
   ingester:
     spec:
+      image: "signoz/signoz-otel-collector:{{ firth_signoz_ingester_version }}"
       config:
         data:
           ingester.yaml: |

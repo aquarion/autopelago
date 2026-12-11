@@ -12,3 +12,7 @@ signoz_ingester_hostname: ingester
 # port directly (see roles/firth_signoz/templates/casting.yaml.j2).
 otel_hostmetrics_otlp_endpoint: "http://127.0.0.1:4318"
 otel_hostmetrics_otlp_insecure: true
+
+# Loopback port the SigNoz MCP server listens on. Lives here rather than in the
+# firth_signoz role defaults because the firth_nginx signoz_mcp vhost proxies to it too.
+firth_signoz_mcp_port: 8765

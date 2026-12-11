@@ -153,6 +153,7 @@
         _r53_aws_profile: istic
         _r53_records:
           - { name: signoz.svc, type: A, value: "{{ loadbalancer_ip }}" }
+          - { name: signoz-mcp.svc, type: A, value: "{{ loadbalancer_ip }}" }
           - { name: otlp.svc, type: A, value: "{{ loadbalancer_ip }}" }
           - { name: otel-agents.svc, type: A, value: "{{ loadbalancer_ip }}" }
       tags:

@@ -3,3 +3,28 @@ firth_signoz_user: svc-signoz
 firth_signoz_group: docker
 firth_signoz_root: "{{ docker_root }}/signoz"
 firth_signoz_foundryctl_bin: "/usr/local/bin/foundryctl"
+
+# Pinned SigNoz images. foundryctl defaults both to :latest, which never moves
+# (cast only runs `docker compose up -d`, no pull) until something pulls, then
+# jumps straight to the newest release. Upgrades must step through every
+# required stop from https://signoz.io/upgrade-path/ one at a time, waiting for
+# the telemetrystore migrator to finish at each, so do not bump these by more
+# than one stop per playbook run. The ingester image also runs the migrator, so
+# keep it at the otel-collector version paired with the SigNoz release.
+firth_signoz_version: v0.154.0
+firth_signoz_ingester_version: v0.166.0 # paired with v0.153.0 and v0.154.0 in SigNoz/charts values.yaml
+
+# SigNoz MCP server (https://github.com/SigNoz/signoz-mcp-server), run alongside
+# the foundry-managed SigNoz stack and exposed via the firth_nginx signoz_mcp vhost.
+firth_signoz_mcp_root: "{{ docker_root }}/signoz-mcp"
+firth_signoz_mcp_version: v1.1.1
+# Host networking + loopback bind (port: firth_signoz_mcp_port in host_vars): the
+# MCP server is only reachable from outside via nginx.
+# SIGNOZ_URL is the public URL, not localhost: the OAuth sign-in form only accepts
+# this exact origin, and it is also the base for SigNoz links the MCP tools return.
+firth_signoz_mcp_signoz_url: "https://signoz.svc.istic.systems"
+firth_signoz_mcp_public_url: "https://signoz-mcp.svc.istic.systems"
+# OAuth is on so MCP clients (e.g. the Claude Code SigNoz plugin) authenticate
+# per-user with their own SigNoz service-account key; no shared API key is stored
+# server-side. firth_signoz_mcp_oauth_token_secret (>= 32 bytes) must be set in vault.
+firth_signoz_mcp_log_level: info

@@ -1,0 +1,12 @@
+# {{ ansible_managed }}
+name: signoz-mcp
+services:
+  signoz-mcp:
+    image: signoz/signoz-mcp-server:{{ firth_signoz_mcp_version }}
+    restart: unless-stopped
+    network_mode: host
+    env_file: .env
+    logging:
+      driver: journald
+      options:
+        tag: '{% raw %}{{.Name}}/{{.ID}}{% endraw %}'

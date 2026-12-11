@@ -3,6 +3,17 @@
   tags: [firth_signoz, firth_signoz_install]
   become: false
   block:
+    - name: Check SigNoz image versions are pinned
+      ansible.builtin.assert:
+        that:
+          - firth_signoz_version is match('^v[0-9]+\\.[0-9]+\\.[0-9]+$')
+          - firth_signoz_ingester_version is match('^v[0-9]+\\.[0-9]+\\.[0-9]+$')
+        fail_msg: >-
+          firth_signoz_version and firth_signoz_ingester_version must both be
+          pinned vX.Y.Z tags (never latest): see the upgrade notes in
+          roles/firth_signoz/defaults/main.yml.
+        quiet: true
+
     - name: Ensure system user exists for {{ firth_signoz_user }}
       ansible.builtin.user:
         name: "{{ firth_signoz_user }}"
@@ -135,3 +146,6 @@
     - name: Abort after SigNoz deploy failure
       ansible.builtin.fail:
         msg: "Cannot continue: SigNoz deploy failed."
+
+- name: Deploy SigNoz MCP server
+  ansible.builtin.import_tasks: mcp.yml
