@@ -72,6 +72,10 @@
       delegate_to: localhost
       become: false
       changed_when: false
+      # This runs before mysql/redis/deploy and the block has no rescue, so a
+      # token without Dependabot-secrets permission must not fail the host and
+      # stop every later app. Warn and skip the upload instead.
+      failed_when: false
       no_log: true
       when: not ansible_check_mode
 
@@ -92,6 +96,21 @@
       delegate_to: localhost
       become: false
       # 201 = created, 204 = overwritten; see the Actions secret task above.
-      changed_when: firth_laravel_app_github_dependabot_rebase_response.status == 201
+      changed_when: firth_laravel_app_github_dependabot_rebase_response.status | default(0) == 201
+      failed_when: false # see the public-key task above
       no_log: true
-      when: not ansible_check_mode
+      when:
+        - not ansible_check_mode
+        - firth_laravel_app_github_dependabot_pubkey.status | default(0) == 200
+
+    - name: Warn that the Dependabot secret could not be set for {{ fla.github_repo }}
+      ansible.builtin.debug:
+        msg: >-
+          WARNING: REBASE_TOKEN was NOT set as a Dependabot secret on {{ fla.github_repo }}
+          (public key HTTP {{ firth_laravel_app_github_dependabot_pubkey.status | default('unknown') }},
+          upload HTTP {{ firth_laravel_app_github_dependabot_rebase_response.status | default('skipped') }}),
+          so Dependabot auto-merge will fail. Check that the deploy token has
+          Dependabot secrets write permission.
+      when:
+        - not ansible_check_mode
+        - firth_laravel_app_github_dependabot_rebase_response.status | default(0) not in [200, 201, 204]
