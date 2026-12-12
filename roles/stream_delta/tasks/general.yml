@@ -550,6 +550,40 @@
       no_log: true
       loop: "{{ stream_delta_github_secrets }}"
 
+    # Dependabot-triggered pull_request runs can only read Dependabot secrets,
+    # so the shared auto-merge-dependabot.yml workflow needs REBASE_TOKEN here
+    # too, under the same name. Dependabot secrets have their own public key.
+    - name: Get github Dependabot public key for stream-delta repository
+      ansible.builtin.uri:
+        url: "https://api.github.com/repos/aquarion/stream-delta/dependabot/secrets/public-key"
+        method: GET
+        headers:
+          Accept: "application/vnd.github.v3+json"
+          Authorization: "Bearer {{ github_deploy_token }}"
+          X-GitHub-Api-Version: "2022-11-28"
+        return_content: true
+      register: stream_delta_github_dependabot_public_key
+      changed_when: false
+
+    - name: Add Dependabot secrets to stream-delta github repository
+      ansible.builtin.uri:
+        url: "https://api.github.com/repos/aquarion/stream-delta/dependabot/secrets/{{ item.name }}"
+        method: PUT
+        headers:
+          Authorization: "Bearer {{ github_deploy_token }}"
+          Accept: "application/vnd.github.v3+json"
+          X-GitHub-Api-Version: "2022-11-28"
+        body:
+          encrypted_value: "{{ item.value | encrypt_secret(stream_delta_github_dependabot_public_key.json.key) }}"
+          key_id: "{{ stream_delta_github_dependabot_public_key.json.key_id }}"
+        body_format: json
+        status_code: 200,201,204
+      register: stream_delta_dependabot_secrets_response
+      # 201 = created, 204 = overwritten; see the Actions secrets task above.
+      changed_when: stream_delta_dependabot_secrets_response.status == 201
+      no_log: true
+      loop: "{{ stream_delta_github_dependabot_secrets }}"
+
     - name: Get list of repository secrets
       ansible.builtin.import_tasks: github_list.yml
       vars:
