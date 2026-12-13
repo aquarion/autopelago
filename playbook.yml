@@ -99,6 +99,7 @@
     - otel_hostmetrics
     - firth_laravel_app
     - firth_laravel_app_remove
+    - github_automerge_secrets
 
 - name: Hello Atoll
   hosts: atoll
