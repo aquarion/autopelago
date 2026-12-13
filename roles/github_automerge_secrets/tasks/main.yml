@@ -15,6 +15,9 @@
 
     - name: Upload auto-merge secret to each repository and scope
       ansible.builtin.include_tasks: upload.yml
+      vars:
+        github_automerge_secrets_api: >-
+          https://api.github.com/repos/{{ github_automerge_secrets_item[0].repo }}/{{ github_automerge_secrets_item[1] }}/secrets
       loop: "{{ github_automerge_secrets_repos | product(github_automerge_secrets_scopes) | list }}"
       loop_control:
         loop_var: github_automerge_secrets_item

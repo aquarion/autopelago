@@ -7,7 +7,7 @@
 # warning names the repo, scope and HTTP status instead.
 - name: Get GitHub public key for {{ github_automerge_secrets_item[0].repo + ' ' + github_automerge_secrets_item[1] }}
   ansible.builtin.uri:
-    url: "https://api.github.com/repos/{{ github_automerge_secrets_item[0].repo }}/{{ github_automerge_secrets_item[1] }}/secrets/public-key"
+    url: "{{ github_automerge_secrets_api }}/public-key"
     method: GET
     headers:
       Accept: "application/vnd.github.v3+json"
@@ -23,7 +23,7 @@
 
 - name: Upload auto-merge secret to {{ github_automerge_secrets_item[0].repo + ' ' + github_automerge_secrets_item[1] }}
   ansible.builtin.uri:
-    url: "https://api.github.com/repos/{{ github_automerge_secrets_item[0].repo }}/{{ github_automerge_secrets_item[1] }}/secrets/{{ github_automerge_secrets_name }}"
+    url: "{{ github_automerge_secrets_api }}/{{ github_automerge_secrets_name }}"
     method: PUT
     headers:
       Authorization: "Bearer {{ github_automerge_secrets_item[0].token }}"

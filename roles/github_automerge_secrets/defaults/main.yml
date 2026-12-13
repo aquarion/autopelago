@@ -9,7 +9,6 @@
 #          repo (laravel_apps_deploy_token_istic for istic repos,
 #          laravel_apps_deploy_token_aquarion for aquarion org repos)
 github_automerge_secrets_repos: []
-
 # Secret name the callers pass to the shared workflow as MERGE_TOKEN, and its
 # value. It must be set as both an Actions and a Dependabot secret, under the
 # same name: Dependabot-triggered pull_request runs can only read the latter.
