@@ -96,6 +96,12 @@ stream_delta_github_staging_secrets:
   - { name: "STREAM_DELTA_REVERB_APP_SECRET", value: "{{ stream_delta_staging_reverb_app_secret }}" }
   - { name: "STREAM_DELTA_REDIS_PASSWORD", value: "{{ stream_delta_staging_redis_password }}" }
 
+# GitHub Dependabot repository secrets. Dependabot-triggered workflow runs
+# can only read these, so the auto-merge workflow's token must be here as well
+# as in stream_delta_github_secrets, under the same name.
+stream_delta_github_dependabot_secrets:
+  - { name: "REBASE_TOKEN", value: "{{ github_rebase_token }}" }
+
 # GitHub Actions repository-level secrets (not environment-specific)
 stream_delta_github_secrets:
   - { name: "DEPENDABOT_GITHUB_TOKEN", value: "{{ github_deploy_token }}" }
