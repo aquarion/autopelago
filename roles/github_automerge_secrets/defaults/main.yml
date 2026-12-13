@@ -1,0 +1,21 @@
+---
+# Extra GitHub repositories that call istic/shared-workflows'
+# auto-merge-dependabot.yml but aren't managed by another role here
+# (firth_laravel_app and stream_delta upload the secret for their own repos).
+#
+# Each entry:
+#   repo:  owner/name
+#   token: a GitHub token that can write Actions and Dependabot secrets on that
+#          repo (laravel_apps_deploy_token_istic for istic repos,
+#          laravel_apps_deploy_token_aquarion for aquarion org repos)
+github_automerge_secrets_repos: []
+# Secret name the callers pass to the shared workflow as MERGE_TOKEN, and its
+# value. It must be set as both an Actions and a Dependabot secret, under the
+# same name: Dependabot-triggered pull_request runs can only read the latter.
+github_automerge_secrets_name: REBASE_TOKEN
+github_automerge_secrets_value: "{{ github_rebase_token }}"
+
+# Secret stores to upload to: the path segment in /repos/{repo}/{scope}/secrets
+github_automerge_secrets_scopes:
+  - actions
+  - dependabot

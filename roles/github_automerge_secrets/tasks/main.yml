@@ -1,0 +1,25 @@
+---
+- name: Upload auto-merge secrets to extra GitHub repositories
+  tags: [github_automerge_secrets]
+  when: github_automerge_secrets_repos | length > 0
+  block:
+    - name: Assert the auto-merge secret value is defined
+      ansible.builtin.assert:
+        that:
+          - github_automerge_secrets_value is defined
+          - github_automerge_secrets_value | length > 0
+        fail_msg: >
+          github_automerge_secrets_value (default: github_rebase_token) is
+          undefined or empty. Define github_rebase_token in the host vault.
+      when: not ansible_check_mode
+
+    - name: Upload auto-merge secret to each repository and scope
+      ansible.builtin.include_tasks: upload.yml
+      vars:
+        github_automerge_secrets_api: >-
+          https://api.github.com/repos/{{ github_automerge_secrets_item[0].repo }}/{{ github_automerge_secrets_item[1] }}/secrets
+      loop: "{{ github_automerge_secrets_repos | product(github_automerge_secrets_scopes) | list }}"
+      loop_control:
+        loop_var: github_automerge_secrets_item
+        label: "{{ github_automerge_secrets_item[0].repo }} ({{ github_automerge_secrets_item[1] }})"
+      when: not ansible_check_mode
