@@ -91,6 +91,16 @@
           copy instead of hardlinking.
         quiet: true
 
+    # The VPN container runs iptables-restore against the `filter` table, which needs the
+    # iptable_filter kernel module. Ubuntu no longer loads it by default, so without this the
+    # container crash-loops after every reboot until someone runs modprobe by hand.
+    # persistent: present also writes /etc/modules-load.d/iptable_filter.conf.
+    - name: Load the iptable_filter kernel module now and at boot
+      community.general.modprobe:
+        name: iptable_filter
+        state: present
+        persistent: present
+
     # Holds the NordVPN service credentials: readable by group docker only. diff: false keeps
     # them out of --diff output and run logs.
     - name: Template docker-compose.yml for the media stack
