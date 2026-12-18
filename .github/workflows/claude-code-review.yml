@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   review:
-    uses: istic/shared-workflows/.github/workflows/claude-code-review.yml@main
+    uses: istic/shared-workflows/.github/workflows/claude-code-review.yml@v1
     permissions:
       contents: read
       pull-requests: write
