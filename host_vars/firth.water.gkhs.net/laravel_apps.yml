@@ -507,7 +507,8 @@ firth_laravel_app_apps:
       app_url: https://material.istic.dev
       app_key: "{{ vault_materialistic_staging_app_key }}"
       ssl_snippet: istic_dev
-      additional_env: # replaces prod's entirely; no OPENEXCHANGERATES_APP_ID (rates:fetch just errors daily)
+      additional_env: # replaces prod's entirely, so repeat shared keys
+        OPENEXCHANGERATES_APP_ID: "{{ vault_materialistic_openexchangerates_app_id }}" # same key as prod; shares its monthly quota
         TRUSTED_PROXIES: "*"
         SESSION_SECURE_COOKIE: "true"
         PASSKEYS_USER_HANDLE_SECRET: "{{ vault_materialistic_staging_passkeys_secret }}"
