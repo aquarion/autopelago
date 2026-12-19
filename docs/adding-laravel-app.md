@@ -105,6 +105,7 @@ Ports currently in use:
 | wereabouts     | 9005        | 9006           |
 | thalium        | 8002        | 8003           |
 | lifestream-web | 9007        | 9008           |
+| materialistic  | 9009        | 9010           |
 
 Pick the next available port. FPM apps use 9xxx; octane apps use 8xxx by convention.
 

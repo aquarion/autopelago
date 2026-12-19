@@ -454,3 +454,68 @@ firth_laravel_app_apps:
       redis:
         username: lifestream_web_staging
         password: "{{ vault_lifestream_web_staging_redis_password }}"
+
+  # materialistic: crowdfunding backer tracker (istic/materialistic, Laravel rebuild).
+  # Vault: host_vars/firth.water.gkhs.net/laravel/materialistic.vault.yml
+  # Serves material.istic.net; covered by the istic.net wildcard cert (ssl_snippet: istic).
+  - name: materialistic
+    image: ghcr.io/istic/materialistic
+    image_tag: latest
+    backend: fpm
+    port: 9009
+    server_name: material.istic.net
+    app_url: https://material.istic.net
+    app_key: "{{ vault_materialistic_app_key }}"
+    app_name: Materialistic
+    ssl_snippet: istic
+    github_repo: istic/materialistic
+    github_deploy_token: "{{ laravel_apps_deploy_token_istic }}"
+    ghcr_username: "{{ ghcr_username }}"
+    ghcr_token: "{{ ghcr_token }}"
+    browser_otel: true # starter-kit template ships browser OTel error reporting
+    scheduler: true # rates:fetch daily at 02:15
+    additional_env:
+      # Container sits behind host nginx, which terminates TLS; without these URLs/cookies come out as http.
+      TRUSTED_PROXIES: "*"
+      SESSION_SECURE_COOKIE: "true"
+      # Never rotate: passkey user handles derive from it. Passkeys are per host (prod/staging don't share).
+      PASSKEYS_USER_HANDLE_SECRET: "{{ vault_materialistic_passkeys_secret }}"
+      OPENEXCHANGERATES_APP_ID: "{{ vault_materialistic_openexchangerates_app_id }}"
+      # Prod's DB is the existing CodeIgniter `materialistic` database. Don't let the entrypoint migrate over it
+      # until the schema overlap is confirmed and a backup exists; remove this line (or run migrate by hand) then.
+      RUN_MIGRATIONS: "false"
+      # Only used to upgrade imported legacy SHA1 passwords at first sign-in. Prod only; remove once users have migrated.
+      LEGACY_ENCRYPTION_KEY: "{{ vault_materialistic_legacy_encryption_key }}"
+    mysql:
+      db_name: materialistic
+      db_user: materialistic
+      db_password: "{{ vault_materialistic_db_password }}"
+    redis:
+      username: materialistic
+      password: "{{ vault_materialistic_redis_password }}"
+    mail:
+      host: "{{ laravel_apps_mail_host }}"
+      port: "{{ laravel_apps_mail_port }}"
+      username: "{{ laravel_apps_mail_username }}"
+      password: "{{ laravel_apps_mail_password }}"
+      from_address: "{{ laravel_apps_mail_from_address }}"
+      from_name: "Materialistic Support"
+    staging:
+      image_tag: staging
+      port: 9010
+      server_name: material.istic.dev
+      app_url: https://material.istic.dev
+      app_key: "{{ vault_materialistic_staging_app_key }}"
+      ssl_snippet: istic_dev
+      additional_env: # replaces prod's entirely, so repeat shared keys
+        OPENEXCHANGERATES_APP_ID: "{{ vault_materialistic_openexchangerates_app_id }}" # same key as prod; shares its monthly quota
+        TRUSTED_PROXIES: "*"
+        SESSION_SECURE_COOKIE: "true"
+        PASSKEYS_USER_HANDLE_SECRET: "{{ vault_materialistic_staging_passkeys_secret }}"
+      mysql:
+        db_name: materialistic_staging
+        db_user: materialistic_staging
+        db_password: "{{ vault_materialistic_staging_db_password }}"
+      redis:
+        username: materialistic_staging
+        password: "{{ vault_materialistic_staging_redis_password }}"
