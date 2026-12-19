@@ -126,7 +126,11 @@
         chdir: "{{ docker_root }}/{{ fla_ctx.name }}"
       become: true
       become_user: "{{ fla_ctx.system_user }}"
-      when: firth_laravel_app_compose.changed and fla_ctx.mysql | length > 0
+      # RUN_MIGRATIONS: "false" in additional_env opts the app out here as well as in the container entrypoint
+      # (e.g. materialistic, whose prod DB is a legacy schema that's migrated by hand).
+      when: >-
+        firth_laravel_app_compose.changed and fla_ctx.mysql | length > 0
+        and ((fla_ctx.additional_env | default({}, true)).RUN_MIGRATIONS | default('true') | string | lower) != 'false'
       register: firth_laravel_app_migrate
       changed_when: "'migrated' in firth_laravel_app_migrate.stdout"
       tags:
