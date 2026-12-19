@@ -484,7 +484,8 @@ firth_laravel_app_apps:
       # Prod's DB is the existing CodeIgniter `materialistic` database. Don't let the entrypoint migrate over it
       # until the schema overlap is confirmed and a backup exists; remove this line (or run migrate by hand) then.
       RUN_MIGRATIONS: "false"
-      # LEGACY_ENCRYPTION_KEY: set only while migrating real users from the old app (ask owner for value).
+      # Only used to upgrade imported legacy SHA1 passwords at first sign-in. Prod only; remove once users have migrated.
+      LEGACY_ENCRYPTION_KEY: "{{ vault_materialistic_legacy_encryption_key }}"
     mysql:
       db_name: materialistic
       db_user: materialistic
