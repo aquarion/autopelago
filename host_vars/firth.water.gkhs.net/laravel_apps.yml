@@ -454,3 +454,50 @@ firth_laravel_app_apps:
       redis:
         username: lifestream_web_staging
         password: "{{ vault_lifestream_web_staging_redis_password }}"
+
+  # materialistic: crowdfunding backer tracker (aquarion/materialistic, Laravel rebuild).
+  # Vault: host_vars/firth.water.gkhs.net/laravel/materialistic.vault.yml
+  # Serves material.istic.net; covered by the istic.net wildcard cert (ssl_snippet: istic).
+  - name: materialistic
+    image: ghcr.io/aquarion/materialistic
+    image_tag: latest
+    backend: fpm
+    port: 9009
+    server_name: material.istic.net
+    app_url: https://material.istic.net
+    app_key: "{{ vault_materialistic_app_key }}"
+    app_name: Materialistic
+    ssl_snippet: istic
+    github_repo: aquarion/materialistic
+    github_deploy_token: "{{ laravel_apps_deploy_token_aquarion }}"
+    ghcr_username: "{{ ghcr_username }}"
+    ghcr_token: "{{ ghcr_token }}"
+    browser_otel: true # starter-kit template ships browser OTel error reporting
+    mysql:
+      db_name: materialistic
+      db_user: materialistic
+      db_password: "{{ vault_materialistic_db_password }}"
+    redis:
+      username: materialistic
+      password: "{{ vault_materialistic_redis_password }}"
+    mail:
+      host: "{{ laravel_apps_mail_host }}"
+      port: "{{ laravel_apps_mail_port }}"
+      username: "{{ laravel_apps_mail_username }}"
+      password: "{{ laravel_apps_mail_password }}"
+      from_address: "{{ laravel_apps_mail_from_address }}"
+      from_name: "Materialistic Support"
+    staging:
+      image_tag: staging
+      port: 9010
+      server_name: material.istic.dev
+      app_url: https://material.istic.dev
+      app_key: "{{ vault_materialistic_staging_app_key }}"
+      ssl_snippet: istic_dev
+      mysql:
+        db_name: materialistic_staging
+        db_user: materialistic_staging
+        db_password: "{{ vault_materialistic_staging_db_password }}"
+      redis:
+        username: materialistic_staging
+        password: "{{ vault_materialistic_staging_redis_password }}"
