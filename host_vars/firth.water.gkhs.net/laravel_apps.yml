@@ -481,6 +481,9 @@ firth_laravel_app_apps:
       # Never rotate: passkey user handles derive from it. Passkeys are per host (prod/staging don't share).
       PASSKEYS_USER_HANDLE_SECRET: "{{ vault_materialistic_passkeys_secret }}"
       OPENEXCHANGERATES_APP_ID: "{{ vault_materialistic_openexchangerates_app_id }}"
+      # Prod's DB is the existing CodeIgniter `materialistic` database. Don't let the entrypoint migrate over it
+      # until the schema overlap is confirmed and a backup exists; remove this line (or run migrate by hand) then.
+      RUN_MIGRATIONS: "false"
       # LEGACY_ENCRYPTION_KEY: set only while migrating real users from the old app (ask owner for value).
     mysql:
       db_name: materialistic
