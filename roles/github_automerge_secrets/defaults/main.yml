@@ -1,7 +1,31 @@
 ---
+# GitHub organisations that hold the auto-merge secret once, as an
+# organisation secret, instead of a copy in each repository. A repository-level
+# secret shadows the organisation one, so a stale repo copy (or a stale org
+# copy behind a fresh repo copy) is hard to spot. For every repository owned by
+# one of these orgs (listed here, in firth_laravel_app, or found by listing the
+# org), this role uploads nothing at repo level and deletes any repo-level
+# copy, but only after the org-level upload for that scope worked. A failed
+# org upload fails the play.
+#
+# Personal accounts (aquarion) can't have organisation secrets, so their repos
+# stay in github_automerge_secrets_repos below.
+#
+# Each entry:
+#   org:        organisation login
+#   token:      a GitHub token that can write that org's Actions and Dependabot
+#               secrets (classic: admin:org; fine-grained: organisation
+#               "Secrets" and "Dependabot secrets" read/write) and delete
+#               repository secrets in its repos
+#   visibility: which repos can read the secret: all or private. Required, so
+#               exposing the token to every repo (public ones included) is
+#               an explicit choice in host_vars.
+github_automerge_secrets_orgs: []
 # Extra GitHub repositories that call istic/shared-workflows'
 # auto-merge-dependabot.yml but aren't managed by another role here
 # (firth_laravel_app and stream_delta upload the secret for their own repos).
+# Repos owned by an org in github_automerge_secrets_orgs are not uploaded to;
+# their repo-level copy is deleted instead.
 #
 # Each entry:
 #   repo:  owner/name
@@ -16,6 +40,7 @@ github_automerge_secrets_name: REBASE_TOKEN
 github_automerge_secrets_value: "{{ github_rebase_token }}"
 
 # Secret stores to upload to: the path segment in /repos/{repo}/{scope}/secrets
+# and /orgs/{org}/{scope}/secrets
 github_automerge_secrets_scopes:
   - actions
   - dependabot

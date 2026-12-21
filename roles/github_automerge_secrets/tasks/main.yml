@@ -1,7 +1,7 @@
 ---
-- name: Upload auto-merge secrets to extra GitHub repositories
+- name: Manage auto-merge secrets on GitHub
   tags: [github_automerge_secrets]
-  when: github_automerge_secrets_repos | length > 0
+  when: (github_automerge_secrets_repos | length > 0) or (github_automerge_secrets_orgs | length > 0)
   block:
     - name: Assert the auto-merge secret value is defined
       ansible.builtin.assert:
@@ -13,13 +13,77 @@
           undefined or empty. Define github_rebase_token in the host vault.
       when: not ansible_check_mode
 
+    # Repos owned by an org in github_automerge_secrets_orgs, from this role's
+    # list and from firth_laravel_app's apps, whose repo-level copy must go.
+    - name: Work out which repositories get the secret from their organisation
+      ansible.builtin.set_fact:
+        github_automerge_secrets_org_repo_pattern: >-
+          ^({{ github_automerge_secrets_orgs | map(attribute='org') | map('regex_escape') | join('|') }})/
+        github_automerge_secrets_org_succeeded: []
+        github_automerge_secrets_known_repos: >-
+          {{ (
+            (github_automerge_secrets_repos | map(attribute='repo') | list)
+            + (firth_laravel_app_apps | default([]) | selectattr('github_repo', 'defined') | map(attribute='github_repo') | list)
+          ) | unique }}
+
+    - name: Upload auto-merge secret to each organisation and scope
+      ansible.builtin.include_tasks: org.yml
+      loop: "{{ github_automerge_secrets_orgs | product(github_automerge_secrets_scopes) | list }}"
+      loop_control:
+        loop_var: github_automerge_secrets_item
+        label: "{{ github_automerge_secrets_item[0].org }} ({{ github_automerge_secrets_item[1] }})"
+      when: not ansible_check_mode
+
     - name: Upload auto-merge secret to each repository and scope
       ansible.builtin.include_tasks: upload.yml
       vars:
         github_automerge_secrets_api: >-
           https://api.github.com/repos/{{ github_automerge_secrets_item[0].repo }}/{{ github_automerge_secrets_item[1] }}/secrets
-      loop: "{{ github_automerge_secrets_repos | product(github_automerge_secrets_scopes) | list }}"
+      loop: >-
+        {{ github_automerge_secrets_repos
+           | rejectattr('repo', 'match', github_automerge_secrets_org_repo_pattern)
+           | product(github_automerge_secrets_scopes) | list }}
       loop_control:
         loop_var: github_automerge_secrets_item
         label: "{{ github_automerge_secrets_item[0].repo }} ({{ github_automerge_secrets_item[1] }})"
+      when: not ansible_check_mode
+
+    - name: List every repository in each organisation for the cleanup
+      ansible.builtin.include_tasks: list_org_repos.yml
+      loop: "{{ github_automerge_secrets_orgs }}"
+      loop_control:
+        loop_var: github_automerge_secrets_org_list_item
+        label: "{{ github_automerge_secrets_org_list_item.org }}"
+      when: not ansible_check_mode
+
+    # Only once the org-level secret for that scope is in place: deleting the
+    # repo copy first would leave the repo reading a missing or stale org one.
+    - name: Remove repo-level auto-merge secrets that the organisation now provides
+      ansible.builtin.include_tasks: remove_repo_secret.yml
+      loop: >-
+        {{ github_automerge_secrets_orgs
+           | product(github_automerge_secrets_scopes) | list }}
+      loop_control:
+        loop_var: github_automerge_secrets_org_item
+        label: "{{ github_automerge_secrets_org_item[0].org }} ({{ github_automerge_secrets_org_item[1] }})"
+      when:
+        - not ansible_check_mode
+        - (github_automerge_secrets_org_item[0].org ~ '/' ~ github_automerge_secrets_org_item[1]) in github_automerge_secrets_org_succeeded
+
+    # Repos in these orgs no longer get repo-level copies (here or in
+    # firth_laravel_app), so a failed org upload would leave them on a stale
+    # token after the next rotation. Fail loudly instead. This role is last in
+    # the firth play, so failing here skips nothing else.
+    - name: Fail if any organisation did not get the auto-merge secret
+      ansible.builtin.assert:
+        that: github_automerge_secrets_org_missing | length == 0
+        fail_msg: >-
+          {{ github_automerge_secrets_name }} could not be set as an organisation secret for
+          {{ github_automerge_secrets_org_missing | join(', ') }}. Their repos no longer get
+          repo-level copies, so they will keep a stale token. See the warnings above.
+      vars:
+        github_automerge_secrets_org_missing: >-
+          {{ github_automerge_secrets_orgs | map(attribute='org')
+             | product(github_automerge_secrets_scopes) | map('join', '/')
+             | reject('in', github_automerge_secrets_org_succeeded) | list }}
       when: not ansible_check_mode
