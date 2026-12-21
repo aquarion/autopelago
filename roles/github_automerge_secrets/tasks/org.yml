@@ -1,0 +1,65 @@
+---
+# Uploads the secret to one organisation's Actions or Dependabot secret store.
+# github_automerge_secrets_item is [org entry, scope]. On success, records
+# "org/scope" in github_automerge_secrets_org_succeeded so main.yml can remove
+# the repo-level copies that would otherwise shadow it.
+#
+# Failures are contained, as in upload.yml: a warning names the org, scope and
+# HTTP status, and the repo-level copies are left alone.
+- name: Get GitHub public key for organisation {{ github_automerge_secrets_item[0].org + ' ' + github_automerge_secrets_item[1] }}
+  ansible.builtin.uri:
+    url: "https://api.github.com/orgs/{{ github_automerge_secrets_item[0].org }}/{{ github_automerge_secrets_item[1] }}/secrets/public-key"
+    method: GET
+    headers:
+      Accept: "application/vnd.github.v3+json"
+      Authorization: "Bearer {{ github_automerge_secrets_item[0].token }}"
+      X-GitHub-Api-Version: "2022-11-28"
+    return_content: true
+  register: github_automerge_secrets_org_pubkey
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  failed_when: false
+  no_log: true
+
+- name: Upload auto-merge secret to organisation {{ github_automerge_secrets_item[0].org + ' ' + github_automerge_secrets_item[1] }}
+  ansible.builtin.uri:
+    url: >-
+      https://api.github.com/orgs/{{ github_automerge_secrets_item[0].org }}/{{ github_automerge_secrets_item[1] }}/secrets/{{ github_automerge_secrets_name }}
+    method: PUT
+    headers:
+      Authorization: "Bearer {{ github_automerge_secrets_item[0].token }}"
+      Accept: "application/vnd.github.v3+json"
+      X-GitHub-Api-Version: "2022-11-28"
+    body:
+      encrypted_value: "{{ github_automerge_secrets_value | encrypt_secret(github_automerge_secrets_org_pubkey.json.key) }}"
+      key_id: "{{ github_automerge_secrets_org_pubkey.json.key_id }}"
+      visibility: "{{ github_automerge_secrets_item[0].visibility | default('all') }}"
+    body_format: json
+    status_code: [200, 201, 204]
+  register: github_automerge_secrets_org_upload
+  delegate_to: localhost
+  become: false
+  # 201 = created, 204 = overwritten; see upload.yml.
+  changed_when: github_automerge_secrets_org_upload.status | default(0) == 201
+  failed_when: false
+  no_log: true
+  when: github_automerge_secrets_org_pubkey.status | default(0) == 200
+
+- name: Record that the auto-merge secret is set on organisation {{ github_automerge_secrets_item[0].org + ' ' + github_automerge_secrets_item[1] }}
+  ansible.builtin.set_fact:
+    github_automerge_secrets_org_succeeded: >-
+      {{ github_automerge_secrets_org_succeeded + [github_automerge_secrets_item[0].org ~ '/' ~ github_automerge_secrets_item[1]] }}
+  when: github_automerge_secrets_org_upload.status | default(0) in [200, 201, 204]
+
+- name: Warn if the auto-merge secret was not set on organisation {{ github_automerge_secrets_item[0].org + ' ' + github_automerge_secrets_item[1] }}
+  ansible.builtin.debug:
+    msg: >-
+      WARNING: {{ github_automerge_secrets_name }} was NOT set in the
+      {{ github_automerge_secrets_item[1] }} organisation secrets of {{ github_automerge_secrets_item[0].org }}
+      (public key HTTP {{ github_automerge_secrets_org_pubkey.status | default('unknown') }},
+      upload HTTP {{ github_automerge_secrets_org_upload.status | default('skipped') }}).
+      Repo-level copies in that org were left in place. Check that the
+      token can write organisation {{ github_automerge_secrets_item[1] }} secrets
+      (classic token: admin:org scope).
+  when: github_automerge_secrets_org_upload.status | default(0) not in [200, 201, 204]
