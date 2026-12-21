@@ -1,0 +1,73 @@
+---
+# Adds every unarchived repository in one organisation to
+# github_automerge_secrets_known_repos, so the repo-level cleanup also reaches
+# repos this inventory doesn't list (made by hand, or since dropped from it).
+# github_automerge_secrets_org_list_item is an org entry. If listing fails, a
+# warning says so and the cleanup covers the listed repos only.
+- name: Get repository count for organisation {{ github_automerge_secrets_org_list_item.org }}
+  ansible.builtin.uri:
+    url: "https://api.github.com/orgs/{{ github_automerge_secrets_org_list_item.org }}"
+    method: GET
+    headers:
+      Accept: "application/vnd.github.v3+json"
+      Authorization: "Bearer {{ github_automerge_secrets_org_list_item.token }}"
+      X-GitHub-Api-Version: "2022-11-28"
+    return_content: true
+  register: github_automerge_secrets_org_info
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  failed_when: false
+  no_log: true
+
+# total_private_repos is only returned to tokens that can administer the org,
+# which the org secret upload needs anyway.
+- name: List repositories in organisation {{ github_automerge_secrets_org_list_item.org }}
+  ansible.builtin.uri:
+    url: >-
+      https://api.github.com/orgs/{{ github_automerge_secrets_org_list_item.org }}/repos?type=all&per_page=100&page={{ github_automerge_secrets_page }}
+    method: GET
+    headers:
+      Accept: "application/vnd.github.v3+json"
+      Authorization: "Bearer {{ github_automerge_secrets_org_list_item.token }}"
+      X-GitHub-Api-Version: "2022-11-28"
+    return_content: true
+  register: github_automerge_secrets_org_repo_pages
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  failed_when: false
+  no_log: true
+  loop: >-
+    {{ range(1, (((github_automerge_secrets_org_info.json | default({})).public_repos | default(0) | int
+                  + (github_automerge_secrets_org_info.json | default({})).total_private_repos | default(0) | int) // 100) + 2) | list }}
+  loop_control:
+    loop_var: github_automerge_secrets_page
+  when:
+    - github_automerge_secrets_org_info.status | default(0) == 200
+    - github_automerge_secrets_org_info.json.total_private_repos is defined
+
+- name: Add to the cleanup list the repositories in organisation {{ github_automerge_secrets_org_list_item.org }}
+  ansible.builtin.set_fact:
+    github_automerge_secrets_known_repos: >-
+      {{ (github_automerge_secrets_known_repos
+          + (github_automerge_secrets_org_repo_pages.results
+             | selectattr('json', 'defined') | map(attribute='json') | flatten
+             | rejectattr('archived') | map(attribute='full_name') | list)
+         ) | unique }}
+  when: >-
+    github_automerge_secrets_org_repo_pages.results is defined
+    and github_automerge_secrets_org_repo_pages.results | rejectattr('status', 'defined') | list | length == 0
+    and github_automerge_secrets_org_repo_pages.results | map(attribute='status') | reject('equalto', 200) | list | length == 0
+
+- name: Warn if listing failed for the repositories in organisation {{ github_automerge_secrets_org_list_item.org }}
+  ansible.builtin.debug:
+    msg: >-
+      WARNING: could not list the repositories in {{ github_automerge_secrets_org_list_item.org }}
+      (org HTTP {{ github_automerge_secrets_org_info.status | default('unknown') }}), so repo-level
+      {{ github_automerge_secrets_name }} copies are only removed from repos this inventory lists.
+      An unlisted repo with its own copy will still shadow the organisation secret.
+  when: >-
+    github_automerge_secrets_org_repo_pages.results is not defined
+    or github_automerge_secrets_org_repo_pages.results | rejectattr('status', 'defined') | list | length > 0
+    or github_automerge_secrets_org_repo_pages.results | map(attribute='status') | reject('equalto', 200) | list | length > 0

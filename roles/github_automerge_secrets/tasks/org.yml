@@ -34,7 +34,7 @@
     body:
       encrypted_value: "{{ github_automerge_secrets_value | encrypt_secret(github_automerge_secrets_org_pubkey.json.key) }}"
       key_id: "{{ github_automerge_secrets_org_pubkey.json.key_id }}"
-      visibility: "{{ github_automerge_secrets_item[0].visibility | default('all') }}"
+      visibility: "{{ github_automerge_secrets_item[0].visibility }}"
     body_format: json
     status_code: [200, 201, 204]
   register: github_automerge_secrets_org_upload
