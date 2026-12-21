@@ -18,7 +18,6 @@
 #   visibility: which repos can read the secret: all (default), private, or
 #               selected (selected needs the repos set in the GitHub UI)
 github_automerge_secrets_orgs: []
-
 # Extra GitHub repositories that call istic/shared-workflows'
 # auto-merge-dependabot.yml but aren't managed by another role here
 # (firth_laravel_app and stream_delta upload the secret for their own repos).
