@@ -44,7 +44,8 @@
   tags: [firth_laravel_app, firth_laravel_app_install]
 
 # Repos in an org listed in github_automerge_secrets_orgs get REBASE_TOKEN as
-# an org secret; the github_automerge_secrets role removes their repo copies.
+# an org secret; the github_automerge_secrets role removes their repo copies, or
+# uploads one itself for entries with repo_level: true (private repos).
 - name: Configure GitHub Actions secrets for {{ fla.name }}
   ansible.builtin.include_tasks: github.yml
   when:
