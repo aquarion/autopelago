@@ -14,12 +14,18 @@
       when: not ansible_check_mode
 
     # Repos owned by an org in github_automerge_secrets_orgs, from this role's
-    # list and from firth_laravel_app's apps, whose repo-level copy must go.
+    # list and from firth_laravel_app's apps, whose repo-level copy must go
+    # unless the entry sets repo_level.
     - name: Work out which repositories get the secret from their organisation
       ansible.builtin.set_fact:
         github_automerge_secrets_org_repo_pattern: >-
           ^({{ github_automerge_secrets_orgs | map(attribute='org') | map('regex_escape') | join('|') }})/
         github_automerge_secrets_org_succeeded: []
+        github_automerge_secrets_private_repos: []
+        github_automerge_secrets_repo_level_repos: >-
+          {{ github_automerge_secrets_repos
+             | selectattr('repo_level', 'defined') | selectattr('repo_level', 'equalto', true)
+             | map(attribute='repo') | list }}
         github_automerge_secrets_known_repos: >-
           {{ (
             (github_automerge_secrets_repos | map(attribute='repo') | list)
@@ -40,9 +46,11 @@
         github_automerge_secrets_api: >-
           https://api.github.com/repos/{{ github_automerge_secrets_item[0].repo }}/{{ github_automerge_secrets_item[1] }}/secrets
       loop: >-
-        {{ github_automerge_secrets_repos
-           | rejectattr('repo', 'match', github_automerge_secrets_org_repo_pattern)
-           | product(github_automerge_secrets_scopes) | list }}
+        {{ (github_automerge_secrets_repos
+            | rejectattr('repo', 'match', github_automerge_secrets_org_repo_pattern) | list
+            + github_automerge_secrets_repos
+            | selectattr('repo', 'in', github_automerge_secrets_repo_level_repos) | list)
+           | unique | product(github_automerge_secrets_scopes) | list }}
       loop_control:
         loop_var: github_automerge_secrets_item
         label: "{{ github_automerge_secrets_item[0].repo }} ({{ github_automerge_secrets_item[1] }})"
@@ -70,8 +78,8 @@
         - not ansible_check_mode
         - (github_automerge_secrets_org_item[0].org ~ '/' ~ github_automerge_secrets_org_item[1]) in github_automerge_secrets_org_succeeded
 
-    # Repos in these orgs no longer get repo-level copies (here or in
-    # firth_laravel_app), so a failed org upload would leave them on a stale
+    # Repos in these orgs get no repo-level copy (here or in firth_laravel_app)
+    # unless they set repo_level, so a failed org upload would leave them on a stale
     # token after the next rotation. Fail loudly instead. This role is last in
     # the firth play, so failing here skips nothing else.
     - name: Fail if any organisation did not get the auto-merge secret
@@ -79,8 +87,8 @@
         that: github_automerge_secrets_org_missing | length == 0
         fail_msg: >-
           {{ github_automerge_secrets_name }} could not be set as an organisation secret for
-          {{ github_automerge_secrets_org_missing | join(', ') }}. Their repos no longer get
-          repo-level copies, so they will keep a stale token. See the warnings above.
+          {{ github_automerge_secrets_org_missing | join(', ') }}. Their repos without
+          repo_level: true get no repo-level copy, so they will keep a stale token. See the warnings above.
       vars:
         github_automerge_secrets_org_missing: >-
           {{ github_automerge_secrets_orgs | map(attribute='org')

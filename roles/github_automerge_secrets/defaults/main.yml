@@ -8,6 +8,12 @@
 # copy, but only after the org-level upload for that scope worked. A failed
 # org upload fails the play.
 #
+# Exception: on GitHub Free, private repositories can't read organisation
+# secrets at all, whatever the visibility. The cleanup skips private repos it
+# finds by listing the org. Give those that need the secret an entry in
+# github_automerge_secrets_repos with repo_level: true, so this role also
+# uploads and refreshes their repo-level copy.
+#
 # Personal accounts (aquarion) can't have organisation secrets, so their repos
 # stay in github_automerge_secrets_repos below.
 #
@@ -25,13 +31,16 @@ github_automerge_secrets_orgs: []
 # auto-merge-dependabot.yml but aren't managed by another role here
 # (firth_laravel_app and stream_delta upload the secret for their own repos).
 # Repos owned by an org in github_automerge_secrets_orgs are not uploaded to;
-# their repo-level copy is deleted instead.
+# their repo-level copy is deleted instead, unless repo_level is true.
 #
 # Each entry:
 #   repo:  owner/name
 #   token: a GitHub token that can write Actions and Dependabot secrets on that
 #          repo (laravel_apps_deploy_token_istic for istic repos,
 #          laravel_apps_deploy_token_aquarion for aquarion org repos)
+#   repo_level: optional, default false. true uploads a repo-level copy even
+#          though the repo's org holds the secret (needed for private repos in
+#          an org on GitHub Free)
 github_automerge_secrets_repos: []
 # Secret name the callers pass to the shared workflow as MERGE_TOKEN, and its
 # value. It must be set as both an Actions and a Dependabot secret, under the
