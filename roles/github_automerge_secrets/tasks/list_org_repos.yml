@@ -2,6 +2,8 @@
 # Adds every unarchived repository in one organisation to
 # github_automerge_secrets_known_repos, so the repo-level cleanup also reaches
 # repos this inventory doesn't list (made by hand, or since dropped from it).
+# Also records the private ones in github_automerge_secrets_private_repos, which
+# the cleanup skips: on GitHub Free they can't read the organisation secret.
 # github_automerge_secrets_org_list_item is an org entry. If listing fails, a
 # warning says so and the cleanup covers the listed repos only.
 - name: Get repository count for organisation {{ github_automerge_secrets_org_list_item.org }}
@@ -54,6 +56,12 @@
           + (github_automerge_secrets_org_repo_pages.results
              | selectattr('json', 'defined') | map(attribute='json') | flatten
              | rejectattr('archived') | map(attribute='full_name') | list)
+         ) | unique }}
+    github_automerge_secrets_private_repos: >-
+      {{ (github_automerge_secrets_private_repos
+          + (github_automerge_secrets_org_repo_pages.results
+             | selectattr('json', 'defined') | map(attribute='json') | flatten
+             | selectattr('private') | map(attribute='full_name') | list)
          ) | unique }}
   when: >-
     github_automerge_secrets_org_repo_pages.results is defined

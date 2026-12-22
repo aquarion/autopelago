@@ -21,9 +21,10 @@
         github_automerge_secrets_org_repo_pattern: >-
           ^({{ github_automerge_secrets_orgs | map(attribute='org') | map('regex_escape') | join('|') }})/
         github_automerge_secrets_org_succeeded: []
+        github_automerge_secrets_private_repos: []
         github_automerge_secrets_repo_level_repos: >-
           {{ github_automerge_secrets_repos
-             | selectattr('repo_level', 'defined') | selectattr('repo_level')
+             | selectattr('repo_level', 'defined') | selectattr('repo_level', 'equalto', true)
              | map(attribute='repo') | list }}
         github_automerge_secrets_known_repos: >-
           {{ (

@@ -9,9 +9,10 @@
 # org upload fails the play.
 #
 # Exception: on GitHub Free, private repositories can't read organisation
-# secrets at all, whatever the visibility. Give those an entry in
-# github_automerge_secrets_repos with repo_level: true, and they keep a
-# repo-level copy that this role refreshes instead of deleting.
+# secrets at all, whatever the visibility. The cleanup skips private repos it
+# finds by listing the org. Give those that need the secret an entry in
+# github_automerge_secrets_repos with repo_level: true, so this role also
+# uploads and refreshes their repo-level copy.
 #
 # Personal accounts (aquarion) can't have organisation secrets, so their repos
 # stay in github_automerge_secrets_repos below.
