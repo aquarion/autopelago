@@ -78,8 +78,8 @@
         - not ansible_check_mode
         - (github_automerge_secrets_org_item[0].org ~ '/' ~ github_automerge_secrets_org_item[1]) in github_automerge_secrets_org_succeeded
 
-    # Repos in these orgs no longer get repo-level copies (here or in
-    # firth_laravel_app), so a failed org upload would leave them on a stale
+    # Repos in these orgs get no repo-level copy (here or in firth_laravel_app)
+    # unless they set repo_level, so a failed org upload would leave them on a stale
     # token after the next rotation. Fail loudly instead. This role is last in
     # the firth play, so failing here skips nothing else.
     - name: Fail if any organisation did not get the auto-merge secret
@@ -87,8 +87,8 @@
         that: github_automerge_secrets_org_missing | length == 0
         fail_msg: >-
           {{ github_automerge_secrets_name }} could not be set as an organisation secret for
-          {{ github_automerge_secrets_org_missing | join(', ') }}. Their repos no longer get
-          repo-level copies, so they will keep a stale token. See the warnings above.
+          {{ github_automerge_secrets_org_missing | join(', ') }}. Their repos without
+          repo_level: true get no repo-level copy, so they will keep a stale token. See the warnings above.
       vars:
         github_automerge_secrets_org_missing: >-
           {{ github_automerge_secrets_orgs | map(attribute='org')
