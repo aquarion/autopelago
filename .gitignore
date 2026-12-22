@@ -11,3 +11,4 @@ results.sarif
 *.pyc
 .claude/
 .worktrees
+logs/
