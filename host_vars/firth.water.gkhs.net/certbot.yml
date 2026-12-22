@@ -78,7 +78,6 @@ certbot_certs:
   - { name: carcosadreams.com, ssl_snippet: carcosadreams, challenge: route53, aws_profile: istic, domains: [carcosadreams.com, "*.carcosadreams.com", "*.carcosadreams.co.uk"] }
   - { name: ludoistic.com, ssl_snippet: ludoistic, challenge: route53, aws_profile: istic, domains: [ludoistic.com, "*.ludoistic.com"] }
   - { name: nanocountdown.com, ssl_snippet: nanocountdown.com, challenge: route53, aws_profile: istic, domains: [nanocountdown.com, "*.nanocountdown.com"] }
-  - { name: bloomfeed.app, ssl_snippet: bloomfeedapp, challenge: route53, aws_profile: istic, domains: [bloomfeed.app, "*.bloomfeed.app"] }
 
   # --- route53, aqcom account ---
   - name: nicholasavenell.com
@@ -86,6 +85,7 @@ certbot_certs:
     challenge: route53
     aws_profile: aqcom
     domains: [nicholasavenell.com, "*.nicholasavenell.com", "*.nicholasavenell.net", nicholasavenell.net]
+  - { name: bloomfeed.app, ssl_snippet: bloomfeedapp, challenge: route53, aws_profile: aqcom, domains: [bloomfeed.app, "*.bloomfeed.app"] }
   - { name: bromioscreations.com, ssl_snippet: bromioscreations, challenge: route53, aws_profile: aqcom, domains: [bromioscreations.com, "*.bromioscreations.com"] }
   - { name: larp.me, ssl_snippet: larpme, challenge: route53, aws_profile: aqcom, domains: [larp.me, "*.larp.me", larp.me.uk, "*.larp.me.uk"] }
   # Wildcard on purpose: keeps requests.aqxs.net (Seerr) out of Certificate Transparency logs.
