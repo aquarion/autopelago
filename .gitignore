@@ -11,4 +11,4 @@ results.sarif
 *.pyc
 .claude/
 .worktrees
-last-run-changes.yml
+logs/
