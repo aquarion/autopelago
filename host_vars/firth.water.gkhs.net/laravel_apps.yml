@@ -162,6 +162,8 @@ firth_laravel_app_apps:
       password: "{{ laravel_apps_mail_password }}"
       from_address: "{{ laravel_apps_mail_from_address }}"
       from_name: "Bloom Support"
+    additional_env:
+      BLUESKY_OAUTH_PRIVATE_KEY: "{{ vault_bloom_bluesky_oauth_private_key }}"
     staging:
       image_tag: staging
       port: 8001
@@ -176,7 +178,8 @@ firth_laravel_app_apps:
       redis:
         username: bloom_staging
         password: "{{ vault_bloom_staging_redis_password }}"
-
+      additional_env:
+        BLUESKY_OAUTH_PRIVATE_KEY: "{{ vault_bloom_staging_bluesky_oauth_private_key }}"
   - name: docket
     image: ghcr.io/aquarion/docket
     image_tag: latest
