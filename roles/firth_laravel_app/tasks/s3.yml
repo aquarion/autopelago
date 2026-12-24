@@ -1,0 +1,138 @@
+---
+# Private S3 bucket for an app, with an IAM user that can only reach that bucket. Follows
+# roles/stream_delta/tasks/s3_iam.yml: the access key is created here and written to an encrypted
+# file in host_vars, which must be committed. The secret can't be read back from AWS, so if the
+# recorded key is missing or no longer active, it is replaced.
+- name: Provision S3 for {{ fla_ctx.name }}
+  tags: [firth_laravel_app, firth_laravel_app_install]
+  delegate_to: localhost
+  become: false
+  when: not ansible_check_mode
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+    firth_laravel_app_s3_user: "{{ fla_ctx.name }}-s3"
+    firth_laravel_app_s3_var_prefix: "vault_{{ fla_ctx.name | replace('-', '_') }}_aws"
+    firth_laravel_app_s3_vault_file: "{{ playbook_dir }}/host_vars/{{ inventory_hostname }}/laravel/{{ fla_ctx.name }}_aws.vault.yml"
+    firth_laravel_app_s3_recorded_key_id: "{{ lookup('ansible.builtin.vars', firth_laravel_app_s3_var_prefix ~ '_access_key_id', default='') }}"
+  block:
+    - name: Create S3 bucket for {{ fla_ctx.name }}
+      amazon.aws.s3_bucket:
+        name: "{{ fla_ctx.s3.bucket }}"
+        region: "{{ fla_ctx.s3.region }}"
+        profile: "{{ firth_laravel_app_s3_aws_profile }}"
+        state: present
+        encryption: AES256
+        versioning: true
+        object_ownership: BucketOwnerEnforced
+        public_access:
+          block_public_acls: true
+          block_public_policy: true
+          ignore_public_acls: true
+          restrict_public_buckets: true
+
+    # Versioning is the backup: anything deleted or overwritten can be restored until this removes it
+    - name: Expire old file versions after 30 days for {{ fla_ctx.name }}
+      community.aws.s3_lifecycle:
+        name: "{{ fla_ctx.s3.bucket }}"
+        region: "{{ fla_ctx.s3.region }}"
+        profile: "{{ firth_laravel_app_s3_aws_profile }}"
+        rule_id: expire-old-versions
+        state: present
+        noncurrent_version_expiration_days: 30
+        expire_object_delete_marker: true
+        abort_incomplete_multipart_upload_days: 1
+
+    # No s3:DeleteObjectVersion, so a leaked key can't destroy the old versions
+    - name: Create IAM policy for {{ fla_ctx.name }}
+      amazon.aws.iam_managed_policy:
+        name: "{{ firth_laravel_app_s3_user }}-policy"
+        state: present
+        profile: "{{ firth_laravel_app_s3_aws_profile }}"
+        policy:
+          Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Action:
+                - "s3:GetObject"
+                - "s3:PutObject"
+                - "s3:PutObjectAcl"
+                - "s3:DeleteObject"
+                - "s3:AbortMultipartUpload"
+              Resource: "arn:aws:s3:::{{ fla_ctx.s3.bucket }}/*"
+      register: firth_laravel_app_s3_policy
+
+    - name: Create IAM user for {{ fla_ctx.name }}
+      amazon.aws.iam_user:
+        name: "{{ firth_laravel_app_s3_user }}"
+        state: present
+        profile: "{{ firth_laravel_app_s3_aws_profile }}"
+        managed_policies:
+          - "{{ firth_laravel_app_s3_policy.policy.arn }}"
+
+    - name: List IAM access keys for {{ fla_ctx.name }}
+      amazon.aws.iam_access_key_info:
+        user_name: "{{ firth_laravel_app_s3_user }}"
+        profile: "{{ firth_laravel_app_s3_aws_profile }}"
+      register: firth_laravel_app_s3_keys
+
+    - name: Use the recorded access key for {{ fla_ctx.name }}
+      ansible.builtin.set_fact:
+        firth_laravel_app_s3_credentials:
+          access_key_id: "{{ firth_laravel_app_s3_recorded_key_id }}"
+          secret_access_key: "{{ lookup('ansible.builtin.vars', firth_laravel_app_s3_var_prefix ~ '_secret_access_key') }}"
+      no_log: true
+      when: >-
+        firth_laravel_app_s3_recorded_key_id in
+        (firth_laravel_app_s3_keys.access_keys | selectattr('status', 'equalto', 'Active') | map(attribute='access_key_id') | list)
+
+    - name: Replace the access key for {{ fla_ctx.name }}
+      when: firth_laravel_app_s3_credentials | length == 0
+      block:
+        - name: Remove IAM access keys with no vault record for {{ fla_ctx.name }}
+          amazon.aws.iam_access_key:
+            user_name: "{{ firth_laravel_app_s3_user }}"
+            id: "{{ item.access_key_id }}"
+            state: absent
+            profile: "{{ firth_laravel_app_s3_aws_profile }}"
+          loop: "{{ firth_laravel_app_s3_keys.access_keys }}"
+          loop_control:
+            label: "{{ item.access_key_id }}"
+
+        - name: Create IAM access key for {{ fla_ctx.name }}
+          amazon.aws.iam_access_key:
+            user_name: "{{ firth_laravel_app_s3_user }}"
+            state: present
+            profile: "{{ firth_laravel_app_s3_aws_profile }}"
+          register: firth_laravel_app_s3_new_key
+          no_log: true
+
+        # Encrypted from stdin, so the plaintext never reaches the disk
+        - name: Write vault-encrypted access key for {{ fla_ctx.name }}
+          ansible.builtin.command:
+            argv:
+              - "{{ ansible_playbook_python | dirname }}/ansible-vault"
+              - encrypt
+              - --output
+              - "{{ firth_laravel_app_s3_vault_file }}"
+              - "-"
+            chdir: "{{ playbook_dir }}"
+            stdin: |
+              ---
+              # {{ fla_ctx.name }}'s S3 access key. Written by roles/firth_laravel_app/tasks/s3.yml - do not edit.
+              {{ firth_laravel_app_s3_var_prefix }}_access_key_id: "{{ firth_laravel_app_s3_new_key.access_key.access_key_id }}"
+              {{ firth_laravel_app_s3_var_prefix }}_secret_access_key: "{{ firth_laravel_app_s3_new_key.secret_access_key }}"
+          changed_when: true
+          no_log: true
+
+        - name: Use the new access key for {{ fla_ctx.name }}
+          ansible.builtin.set_fact:
+            firth_laravel_app_s3_credentials:
+              access_key_id: "{{ firth_laravel_app_s3_new_key.access_key.access_key_id }}"
+              secret_access_key: "{{ firth_laravel_app_s3_new_key.secret_access_key }}"
+          no_log: true
+
+        - name: Remind operator to commit the access key for {{ fla_ctx.name }}
+          ansible.builtin.debug:
+            msg: >-
+              New S3 access key written to host_vars/{{ inventory_hostname }}/laravel/{{ fla_ctx.name }}_aws.vault.yml.
+              Commit this file: a run without it replaces the key.

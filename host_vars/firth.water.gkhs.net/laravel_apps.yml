@@ -38,6 +38,12 @@ firth_laravel_app_apps:
   #     from_address: "support@istic.net"
   #     from_name: "Example Support"
   #  browser_otel: true # optional - adds this app's origin to the OTLP ingester's CORS allow-list (roles/firth_nginx/templates/nginx_confd/cors_otlp_ingest.conf) for browser-side OTel Web SDK telemetry. Defaults to false. Staging inherits this unless overridden under staging:.
+  #  s3: # optional - creates a private, versioned bucket and an IAM user for it. The role writes the access key to
+  #      # laravel/<name>_aws.vault.yml (staging: <name>-staging_aws.vault.yml); commit that file. Not inherited by staging.
+  #    bucket: example-files
+  #    region: eu-west-1
+  #    env: # optional - the variable names the app reads; these are the defaults
+  #      { bucket: AWS_BUCKET, region: AWS_DEFAULT_REGION, key: AWS_ACCESS_KEY_ID, secret: AWS_SECRET_ACCESS_KEY }
   #  additional_env: # optional additional environment variables to pass to the container, can be used for things like third-party API keys
   #    EXAMPLE_API_KEY: "{{ vault_example_api_key }}"
   #  additional_volumes: # optional extra bind mounts/named volumes for the container
@@ -534,6 +540,9 @@ firth_laravel_app_apps:
   # The Alchemistic pairs come from `php artisan passport:client` on manage.istic.systems (confidential client,
   # redirect <app_url>/auth/callback), one client for each environment.
   #
+  # The S3 access keys aren't in that file: the role creates them and writes optim_aws.vault.yml and
+  # optim-staging_aws.vault.yml beside it. Commit both.
+  #
   # The `latest` image only exists after the first release. Until then, run the playbook with
   # --skip-tags laravel_apps_deploy, or it stops here; istic/optimistic's CI starts the staging containers.
   #
@@ -563,10 +572,15 @@ firth_laravel_app_apps:
       ALCHEMISTIC_CLIENT_ID: "{{ vault_optim_alchemistic_client_id }}"
       ALCHEMISTIC_CLIENT_SECRET: "{{ vault_optim_alchemistic_client_secret }}"
       HELPDESK_REPLY_DOMAIN: help.istic.systems
-    additional_volumes:
-      # Attachments and saved emails. On the host rather than in the storage volume so it can be backed up with the database.
-      - src: /home/docker/optim/storage/app/helpdesk
-        dest: /var/www/html/storage/app/helpdesk
+    s3: # attachments and saved emails
+      # Don't start these names with "helpdesk-": istic/optimistic's Terraform role can change anything that does.
+      bucket: optim-files-production
+      region: eu-west-1
+      env: &optim_s3_env
+        bucket: HELPDESK_FILES_BUCKET
+        region: HELPDESK_FILES_REGION
+        key: HELPDESK_FILES_KEY
+        secret: HELPDESK_FILES_SECRET
     mysql:
       db_name: optim
       db_user: optim
@@ -587,9 +601,10 @@ firth_laravel_app_apps:
         ALCHEMISTIC_CLIENT_ID: "{{ vault_optim_staging_alchemistic_client_id }}"
         ALCHEMISTIC_CLIENT_SECRET: "{{ vault_optim_staging_alchemistic_client_secret }}"
         HELPDESK_REPLY_DOMAIN: help.istic.dev # not prod's, so the two never answer for each other's tickets
-      additional_volumes:
-        - src: /home/docker/optim-staging/storage/app/helpdesk
-          dest: /var/www/html/storage/app/helpdesk
+      s3:
+        bucket: optim-files-staging
+        region: eu-west-1
+        env: *optim_s3_env
       mysql:
         db_name: optim_staging
         db_user: optim_staging

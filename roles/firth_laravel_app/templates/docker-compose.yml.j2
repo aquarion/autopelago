@@ -35,6 +35,13 @@
       ELASTICSEARCH_PASS: "{{ fla_ctx.elasticsearch.password }}"
       ELASTICSEARCH_CACERT: "{{ fla_ctx.elasticsearch.cacert | default('/usr/share/elasticsearch/config/certs/ca/ca.crt') }}"
 {% endif %}
+{% if fla_ctx.s3 %}
+{% set s3_env = fla_ctx.s3.env | default({}) %}
+      {{ s3_env.key | default('AWS_ACCESS_KEY_ID') }}: "{{ firth_laravel_app_s3_credentials.access_key_id | default('') }}"
+      {{ s3_env.secret | default('AWS_SECRET_ACCESS_KEY') }}: "{{ firth_laravel_app_s3_credentials.secret_access_key | default('') }}"
+      {{ s3_env.region | default('AWS_DEFAULT_REGION') }}: "{{ fla_ctx.s3.region }}"
+      {{ s3_env.bucket | default('AWS_BUCKET') }}: "{{ fla_ctx.s3.bucket }}"
+{% endif %}
 {% if fla_ctx.mail %}
       MAIL_MAILER: smtp
       MAIL_HOST: "{{ fla_ctx.mail.host }}"

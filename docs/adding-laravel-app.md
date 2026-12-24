@@ -86,6 +86,9 @@ In `host_vars/firth.water.gkhs.net/laravel_apps.yml`, add an entry to `firth_lar
     password: "{{ vault_myapp_es_pass }}"
     index_pattern: "myapp-*"             # optional; defaults to "<name>-*"
     host: "{{ firth_elasticsearch_host }}"          # optional; defaults to host.docker.internal
+  s3:                                      # optional; private bucket plus an IAM user for it
+    bucket: myapp-files
+    region: eu-west-1
   additional_env:                          # optional; arbitrary env vars passed to the container
     MY_API_KEY: "{{ vault_myapp_api_key }}"
   additional_files:                        # optional; files copied into container at storage/app/<dest>
@@ -153,6 +156,19 @@ If the app needs Elasticsearch, add an `elasticsearch:` block to the app entry. 
 | `ELASTICSEARCH_PASS` | `password:` |
 
 Staging inherits the prod `elasticsearch:` block unless overridden. If you need separate staging credentials, add an `elasticsearch:` key under `staging:` — note the staging username should differ from prod to ensure a separate ES user is created.
+
+### Optional: S3
+
+Add an `s3:` block with a `bucket` and `region`. The role will, using the `istic` AWS profile on the machine running the playbook:
+
+1. Create a private, versioned bucket that keeps deleted or overwritten files for 30 days
+2. Create an IAM user, `<appname>-s3`, that can only read, write and delete files in that bucket
+3. Create its access key and write it to `host_vars/firth.water.gkhs.net/laravel/<appname>_aws.vault.yml`, encrypted
+4. Inject `AWS_BUCKET`, `AWS_DEFAULT_REGION`, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` into the container. Set `s3.env` if the app reads other names
+
+**Commit the vault file it writes.** A run without it deletes the key and creates a new one.
+
+Staging doesn't inherit the block, so that it never shares production's bucket: give it its own under `staging:`.
 
 ### Optional: custom nginx locations
 
