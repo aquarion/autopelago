@@ -59,6 +59,9 @@ stream_delta_github_production_variables:
   - { name: "STREAM_DELTA_APP_ENV", value: "production" }
 
 stream_delta_aws_iam_user: stream-delta-logos
+stream_delta_aws_tags:
+  Application: stream-delta
+  Environment: shared # production and staging use the same bucket and user
 stream_delta_aws_url: "https://{{ stream_delta_aws_bucket }}.s3.{{ stream_delta_aws_region }}.amazonaws.com"
 
 # GitHub Actions staging environment variables (server-specific)
