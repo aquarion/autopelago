@@ -166,7 +166,7 @@ Add an `s3:` block with a `bucket` and `region`. The role will, using the `istic
 3. Create its access key and write it to `host_vars/firth.water.gkhs.net/laravel/<appname>_aws.vault.yml`, encrypted
 4. Inject `AWS_BUCKET`, `AWS_DEFAULT_REGION`, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` into the container. Set `s3.env` if the app reads other names
 
-**Commit the vault file it writes.** A run without it deletes the key and creates a new one.
+**Commit the vault file it writes.** Runs without it stop, because AWS never shows the secret again. If the file is lost, add `-e firth_laravel_app_s3_replace_key=<appname>` (or `<appname>-staging`) to replace the key. A running app can't reach its files until it is redeployed, so don't skip `laravel_apps_deploy` on that run.
 
 Staging doesn't inherit the block, so that it never shares production's bucket: give it its own under `staging:`.
 

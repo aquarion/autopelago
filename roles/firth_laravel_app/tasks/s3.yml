@@ -1,8 +1,9 @@
 ---
 # Private S3 bucket for an app, with an IAM user that can only reach that bucket. Follows
 # roles/stream_delta/tasks/s3_iam.yml: the access key is created here and written to an encrypted
-# file in host_vars, which must be committed. The secret can't be read back from AWS, so if the
-# recorded key is missing or no longer active, it is replaced.
+# file in host_vars, which must be committed. The secret can't be read back from AWS, so if that file
+# is lost the key has to be replaced. That cuts off the running containers until the next deploy, so
+# it only happens when asked for: -e firth_laravel_app_s3_replace_key=<name, e.g. myapp or myapp-staging>
 - name: Provision S3 for {{ fla_ctx.name }}
   tags: [firth_laravel_app, firth_laravel_app_install]
   delegate_to: localhost
@@ -14,6 +15,8 @@
     firth_laravel_app_s3_var_prefix: "vault_{{ fla_ctx.name | replace('-', '_') }}_aws"
     firth_laravel_app_s3_vault_file: "{{ playbook_dir }}/host_vars/{{ inventory_hostname }}/laravel/{{ fla_ctx.name }}_aws.vault.yml"
     firth_laravel_app_s3_recorded_key_id: "{{ lookup('ansible.builtin.vars', firth_laravel_app_s3_var_prefix ~ '_access_key_id', default='') }}"
+    firth_laravel_app_s3_active_key_ids: >-
+      {{ firth_laravel_app_s3_keys.access_keys | selectattr('status', 'equalto', 'Active') | map(attribute='access_key_id') | list }}
   block:
     - name: Create S3 bucket for {{ fla_ctx.name }}
       amazon.aws.s3_bucket:
@@ -59,6 +62,10 @@
                 - "s3:DeleteObject"
                 - "s3:AbortMultipartUpload"
               Resource: "arn:aws:s3:::{{ fla_ctx.s3.bucket }}/*"
+            # Without this, S3 answers 403 instead of 404 for a missing file, and Laravel's exists() throws
+            - Effect: Allow
+              Action: "s3:ListBucket"
+              Resource: "arn:aws:s3:::{{ fla_ctx.s3.bucket }}"
       register: firth_laravel_app_s3_policy
 
     - name: Create IAM user for {{ fla_ctx.name }}
@@ -81,14 +88,23 @@
           access_key_id: "{{ firth_laravel_app_s3_recorded_key_id }}"
           secret_access_key: "{{ lookup('ansible.builtin.vars', firth_laravel_app_s3_var_prefix ~ '_secret_access_key') }}"
       no_log: true
-      when: >-
-        firth_laravel_app_s3_recorded_key_id in
-        (firth_laravel_app_s3_keys.access_keys | selectattr('status', 'equalto', 'Active') | map(attribute='access_key_id') | list)
+      when: firth_laravel_app_s3_recorded_key_id in firth_laravel_app_s3_active_key_ids
 
-    - name: Replace the access key for {{ fla_ctx.name }}
+    - name: Refuse to replace an access key that may be in use for {{ fla_ctx.name }}
+      ansible.builtin.assert:
+        that: firth_laravel_app_s3_active_key_ids | length == 0 or firth_laravel_app_s3_replace_key == fla_ctx.name
+        fail_msg: >-
+          {{ firth_laravel_app_s3_user }} has an active access key that isn't the one in
+          host_vars/{{ inventory_hostname }}/laravel/{{ fla_ctx.name }}_aws.vault.yml. Pull the latest commit of that file.
+          If it is lost, add -e firth_laravel_app_s3_replace_key={{ fla_ctx.name }} to replace the key, without skipping
+          laravel_apps_deploy if the app is running: it can't reach its files until it is redeployed.
+        quiet: true
+      when: firth_laravel_app_s3_credentials | length == 0
+
+    - name: Create the access key for {{ fla_ctx.name }}
       when: firth_laravel_app_s3_credentials | length == 0
       block:
-        - name: Remove IAM access keys with no vault record for {{ fla_ctx.name }}
+        - name: Remove old IAM access keys for {{ fla_ctx.name }}
           amazon.aws.iam_access_key:
             user_name: "{{ firth_laravel_app_s3_user }}"
             id: "{{ item.access_key_id }}"
@@ -135,4 +151,30 @@
           ansible.builtin.debug:
             msg: >-
               New S3 access key written to host_vars/{{ inventory_hostname }}/laravel/{{ fla_ctx.name }}_aws.vault.yml.
-              Commit this file: a run without it replaces the key.
+              Commit this file: runs without it will fail.
+
+      rescue:
+        - name: Remove the access key that couldn't be saved for {{ fla_ctx.name }}
+          amazon.aws.iam_access_key:
+            user_name: "{{ firth_laravel_app_s3_user }}"
+            id: "{{ firth_laravel_app_s3_new_key.access_key.access_key_id }}"
+            state: absent
+            profile: "{{ firth_laravel_app_s3_aws_profile }}"
+          when: firth_laravel_app_s3_new_key.access_key is defined
+
+        - name: Abort after S3 access key failure for {{ fla_ctx.name }}
+          ansible.builtin.fail:
+            msg: "Cannot continue: creating or saving the S3 access key for {{ fla_ctx.name }} failed."
+
+# AWS isn't queried in check mode, so trust the recorded key. Otherwise the compose file would show as
+# changed, and --diff would print the secret.
+- name: Use the recorded access key in check mode for {{ fla_ctx.name }}
+  ansible.builtin.set_fact:
+    firth_laravel_app_s3_credentials:
+      access_key_id: "{{ lookup('ansible.builtin.vars', firth_laravel_app_s3_var_prefix ~ '_access_key_id', default='') }}"
+      secret_access_key: "{{ lookup('ansible.builtin.vars', firth_laravel_app_s3_var_prefix ~ '_secret_access_key', default='') }}"
+  vars:
+    firth_laravel_app_s3_var_prefix: "vault_{{ fla_ctx.name | replace('-', '_') }}_aws"
+  no_log: true
+  when: ansible_check_mode
+  tags: [firth_laravel_app, firth_laravel_app_install]

@@ -17,3 +17,5 @@ firth_laravel_app_nginx_user: www-data
 
 # AWS profile, on the machine running the playbook, that creates buckets and IAM users for apps with an s3 block
 firth_laravel_app_s3_aws_profile: istic
+# Name of the app (e.g. myapp-staging) whose lost S3 access key should be replaced. Pass with -e, for one run only.
+firth_laravel_app_s3_replace_key: ""
