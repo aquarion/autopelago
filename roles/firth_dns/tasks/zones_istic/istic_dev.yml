@@ -5,6 +5,22 @@
     _records:
       - { name: "@", type: A, state: present, value: "{{ loadbalancer_ip }}", cf_proxied: true }
       - { name: "*", type: CNAME, state: present, value: tributary.water.gkhs.net, cf_proxied: false }
+      # Replies to the staging helpdesk (istic/optimistic), received by SES. Mail only: with records of its own, help no
+      # longer matches the wildcard above. Route53 takes the priority in the value, Cloudflare separately.
+      - { name: help, type: MX, state: present, value: 10 inbound-smtp.eu-west-1.amazonaws.com., r53_only: true }
+      - { name: help, type: MX, state: present, value: inbound-smtp.eu-west-1.amazonaws.com, cf_priority: 10, cf_only: true }
+      - name: xt3jd6mmdijf6f54xdiwc3bumgopko5r._domainkey.help
+        type: CNAME
+        state: present
+        value: xt3jd6mmdijf6f54xdiwc3bumgopko5r.dkim.amazonses.com
+      - name: ju6tiahp5ghbot3omxngdvfqpuad5vkj._domainkey.help
+        type: CNAME
+        state: present
+        value: ju6tiahp5ghbot3omxngdvfqpuad5vkj.dkim.amazonses.com
+      - name: s3mjunwwu3dhzdhuo7iom25qwgamrvoq._domainkey.help
+        type: CNAME
+        state: present
+        value: s3mjunwwu3dhzdhuo7iom25qwgamrvoq.dkim.amazonses.com
       - { name: novelathon, type: A, state: present, value: "{{ loadbalancer_ip }}", cf_proxied: true }
       - { name: voyeur, type: A, state: present, value: "{{ atoll_ip }}", cf_proxied: true }
       - { name: ws.voyeur, type: A, state: present, value: "{{ atoll_ip }}", cf_proxied: true }
@@ -51,6 +67,7 @@
             type: "{{ item.type }}"
             ttl: "{{ item.ttl | default(omit) }}"
             value: "{{ item.value }}"
+            priority: "{{ item.cf_priority | default(omit) }}"
             proxied: "{{ item.cf_proxied | default(false) }}"
           loop: "{{ _records | rejectattr('r53_only', 'defined') | list }}"
           loop_control:
