@@ -20,6 +20,7 @@
       worker: "{{ firth_laravel_app_item.worker | default(false) }}"
       worker_command: "{{ firth_laravel_app_item.worker_command | default('queue:work') }}"
       scheduler: "{{ firth_laravel_app_item.scheduler | default(false) }}"
+      client_max_body_size: "{{ firth_laravel_app_item.client_max_body_size | default('') }}"
       workdir: "{{ firth_laravel_app_item.workdir | default('/var/www/html') }}"
       mysql: "{{ firth_laravel_app_item.mysql | default({}) }}"
       redis: "{{ firth_laravel_app_item.redis | default({}) }}"

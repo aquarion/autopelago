@@ -65,7 +65,8 @@ In `host_vars/firth.water.gkhs.net/laravel_apps.yml`, add an entry to `firth_lar
   ghcr_username: "{{ ghcr_username }}"
   ghcr_token: "{{ ghcr_token }}"
   worker: false                              # optional; spin up a second container running the queue worker
-  worker_command: queue:work                 # optional; artisan command for the worker (default: queue:work, use 'horizon' for Laravel Horizon)
+  worker_command: queue:work                 # optional; artisan command for the worker (default: queue:work, use 'horizon' for Laravel Horizon; options are allowed)
+  client_max_body_size: 64m                  # optional; nginx request size limit (default: nginx's own)
   mysql:
     db_name: myapp
     db_user: myapp
@@ -106,6 +107,7 @@ Ports currently in use:
 | thalium        | 8002        | 8003           |
 | lifestream-web | 9007        | 9008           |
 | materialistic  | 9009        | 9010           |
+| optim          | 9011        | 9012           |
 
 Pick the next available port. FPM apps use 9xxx; octane apps use 8xxx by convention.
 
@@ -132,7 +134,7 @@ Add a `staging:` block to the app entry to get a second deployment at a separate
       MY_API_KEY: "{{ vault_myapp_staging_api_key }}"
 ```
 
-Staging inherits `mail`, `worker`, `worker_command`, `workdir`, `ssl_snippet`, `www_redirect`, `nginx_snippet`, `additional_files`, and `additional_env` from the prod entry unless overridden. Note that `additional_env` is replaced entirely if provided — it is not merged with the prod value.
+Staging inherits `mail`, `worker`, `worker_command`, `client_max_body_size`, `workdir`, `ssl_snippet`, `www_redirect`, `nginx_snippet`, `additional_files`, and `additional_env` from the prod entry unless overridden. Note that `additional_env` is replaced entirely if provided — it is not merged with the prod value.
 
 ### Optional: Elasticsearch
 

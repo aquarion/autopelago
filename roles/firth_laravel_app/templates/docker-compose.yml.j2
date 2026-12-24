@@ -117,7 +117,7 @@ services:
   worker:
     image: "{{ fla_ctx.image }}:{{ fla_ctx.image_tag }}"
     restart: unless-stopped
-    command: ["php", "artisan", "{{ fla_ctx.worker_command }}"]
+    command: {{ (['php', 'artisan'] + fla_ctx.worker_command.split()) | to_json }}
 {% if fla_ctx.worker_command == 'horizon' %}
     # Override the image's Octane/Caddy healthcheck (:2019), which doesn't exist here.
     healthcheck:

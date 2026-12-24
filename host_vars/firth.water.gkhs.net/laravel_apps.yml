@@ -48,7 +48,8 @@ firth_laravel_app_apps:
   #    # caution: if the app uses SQLite (DB_DATABASE pointing at a bind-mounted .sqlite file), running scheduler
   #    # and worker containers together adds concurrent writers and can hit "database is locked" under contention
   #  worker: true # optional - runs a queue worker in its own container
-  #  worker_command: horizon # optional - defaults to "queue:work"
+  #  worker_command: horizon # optional - defaults to "queue:work"; options are allowed, e.g. "queue:work --timeout=80"
+  #  client_max_body_size: 64m # optional - nginx's request size limit for this app. Defaults to nginx's own default. Staging inherits this.
   #  staging: # optional staging config, if you want a separate staging environment with a different image tag and environment variables
   #      ## This is a duplicate of the config above, but with overrides for staging.
   #      ## The staging image should be built and pushed to GHCR by your CI pipeline when you push to your staging branch.
@@ -519,3 +520,80 @@ firth_laravel_app_apps:
       redis:
         username: materialistic_staging
         password: "{{ vault_materialistic_staging_redis_password }}"
+
+  # optim: the Istic helpdesk (istic/optimistic). Email in, tickets by brand, replies.
+  # Named optim, not optimistic: the repo's deploy workflow signs in as "optim" and uses /home/docker/optim[-staging].
+  #
+  # Vault variables required - create host_vars/firth.water.gkhs.net/laravel/optim.vault.yml and
+  # `ansible-vault encrypt` it BEFORE running the playbook, or the role fails templating the whole app list:
+  #   vault_optim_app_key                    vault_optim_staging_app_key
+  #   vault_optim_db_password                vault_optim_staging_db_password
+  #   vault_optim_redis_password             vault_optim_staging_redis_password
+  #   vault_optim_alchemistic_client_id      vault_optim_staging_alchemistic_client_id
+  #   vault_optim_alchemistic_client_secret  vault_optim_staging_alchemistic_client_secret
+  # The Alchemistic pairs come from `php artisan passport:client` on manage.istic.systems (confidential client,
+  # redirect <app_url>/auth/callback), one client for each environment.
+  #
+  # The `latest` image only exists after the first release. Until then, run the playbook with
+  # --skip-tags laravel_apps_deploy, or it stops here; istic/optimistic's CI starts the staging containers.
+  #
+  # No mail: block - each brand sends through its own Postmark or SES account, set up inside the app.
+  - name: optim
+    image: ghcr.io/istic/optimistic
+    image_tag: latest
+    backend: fpm
+    port: 9011
+    server_name: optim.istic.net
+    app_url: https://optim.istic.net
+    app_key: "{{ vault_optim_app_key }}"
+    app_name: Istic Helpdesk
+    ssl_snippet: istic
+    client_max_body_size: 64m # inbound email arrives as webhooks of up to ~47 MB; matches the image's post_max_size
+    github_repo: istic/optimistic
+    github_deploy_token: "{{ laravel_apps_deploy_token_istic }}"
+    ghcr_username: "{{ ghcr_username }}"
+    ghcr_token: "{{ ghcr_token }}"
+    browser_otel: true # starter-kit template ships browser OTel error reporting
+    worker: true
+    worker_command: queue:work --timeout=80 # large emails need over the default 60s; must stay under the queue's 90s retry_after
+    scheduler: true # retries stuck emails, collects missed ones, prunes old copies
+    additional_env:
+      SESSION_SECURE_COOKIE: "true"
+      ALCHEMISTIC_URL: https://manage.istic.systems
+      ALCHEMISTIC_CLIENT_ID: "{{ vault_optim_alchemistic_client_id }}"
+      ALCHEMISTIC_CLIENT_SECRET: "{{ vault_optim_alchemistic_client_secret }}"
+      HELPDESK_REPLY_DOMAIN: help.istic.systems
+    additional_volumes:
+      # Attachments and saved emails. On the host rather than in the storage volume so it can be backed up with the database.
+      - src: /home/docker/optim/storage/app/helpdesk
+        dest: /var/www/html/storage/app/helpdesk
+    mysql:
+      db_name: optim
+      db_user: optim
+      db_password: "{{ vault_optim_db_password }}"
+    redis:
+      username: optim
+      password: "{{ vault_optim_redis_password }}"
+    staging:
+      image_tag: staging
+      port: 9012
+      server_name: optim.istic.dev
+      app_url: https://optim.istic.dev
+      app_key: "{{ vault_optim_staging_app_key }}"
+      ssl_snippet: istic_dev
+      additional_env: # replaces prod's entirely, so repeat shared keys
+        SESSION_SECURE_COOKIE: "true"
+        ALCHEMISTIC_URL: https://manage.istic.systems # Alchemistic has no staging deployment
+        ALCHEMISTIC_CLIENT_ID: "{{ vault_optim_staging_alchemistic_client_id }}"
+        ALCHEMISTIC_CLIENT_SECRET: "{{ vault_optim_staging_alchemistic_client_secret }}"
+        HELPDESK_REPLY_DOMAIN: help.istic.dev # not prod's, so the two never answer for each other's tickets
+      additional_volumes:
+        - src: /home/docker/optim-staging/storage/app/helpdesk
+          dest: /var/www/html/storage/app/helpdesk
+      mysql:
+        db_name: optim_staging
+        db_user: optim_staging
+        db_password: "{{ vault_optim_staging_db_password }}"
+      redis:
+        username: optim_staging
+        password: "{{ vault_optim_staging_redis_password }}"
