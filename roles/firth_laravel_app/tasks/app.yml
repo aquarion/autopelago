@@ -20,10 +20,12 @@
       worker: "{{ firth_laravel_app_item.worker | default(false) }}"
       worker_command: "{{ firth_laravel_app_item.worker_command | default('queue:work') }}"
       scheduler: "{{ firth_laravel_app_item.scheduler | default(false) }}"
+      client_max_body_size: "{{ firth_laravel_app_item.client_max_body_size | default('') }}"
       workdir: "{{ firth_laravel_app_item.workdir | default('/var/www/html') }}"
       mysql: "{{ firth_laravel_app_item.mysql | default({}) }}"
       redis: "{{ firth_laravel_app_item.redis | default({}) }}"
       elasticsearch: "{{ firth_laravel_app_item.elasticsearch | default({}) }}"
+      s3: "{{ firth_laravel_app_item.s3 | default({}) }}"
       mail: "{{ firth_laravel_app_item.mail | default({}) }}"
       additional_env: "{{ firth_laravel_app_item.additional_env | default({}) }}"
       additional_files: "{{ firth_laravel_app_item.additional_files | default([]) }}"
@@ -37,6 +39,7 @@
 - name: Reset files changed state for {{ firth_laravel_app_item.name }} # noqa: var-naming[no-role-prefix]
   ansible.builtin.set_fact:
     firth_laravel_app_files_changed: false
+    firth_laravel_app_s3_credentials: {}
   tags: [always, firth_laravel_app, firth_laravel_app_install]
 
 - name: Setup system user for {{ fla.name }}
@@ -66,6 +69,11 @@
 - name: Provision Elasticsearch for {{ fla.name }}
   ansible.builtin.include_tasks: elasticsearch.yml
   when: fla_ctx.elasticsearch | length > 0
+  tags: [firth_laravel_app, firth_laravel_app_install]
+
+- name: Provision S3 for {{ fla.name }}
+  ansible.builtin.include_tasks: s3.yml
+  when: fla_ctx.s3 | length > 0
   tags: [firth_laravel_app, firth_laravel_app_install]
 
 - name: Authenticate to GHCR for {{ fla.name }}
