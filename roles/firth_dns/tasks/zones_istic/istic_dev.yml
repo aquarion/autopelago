@@ -5,8 +5,10 @@
     _records:
       - { name: "@", type: A, state: present, value: "{{ loadbalancer_ip }}", cf_proxied: true }
       - { name: "*", type: CNAME, state: present, value: tributary.water.gkhs.net, cf_proxied: false }
-      # Replies to the staging helpdesk (istic/optimistic), received by SES. Mail only: with records of its own, help no
-      # longer matches the wildcard above. Route53 takes the priority in the value, Cloudflare separately.
+      # Replies to the staging helpdesk (istic/optimistic), received by SES. Browsers are redirected to optim.istic.dev by
+      # nginx; the A record is needed because a name with records of its own doesn't match the wildcard above.
+      - { name: help, type: A, state: present, value: "{{ loadbalancer_ip }}", cf_proxied: true }
+      # Route53 takes the MX priority in the value, Cloudflare separately.
       - { name: help, type: MX, state: present, value: 10 inbound-smtp.eu-west-1.amazonaws.com., r53_only: true }
       - { name: help, type: MX, state: present, value: inbound-smtp.eu-west-1.amazonaws.com, cf_priority: 10, cf_only: true }
       - name: xt3jd6mmdijf6f54xdiwc3bumgopko5r._domainkey.help
