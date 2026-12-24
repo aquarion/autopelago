@@ -47,3 +47,24 @@
         mode: "0644"
       notify:
         - Reload systemd
+
+    # firth_docker used to set RestartSec/StartLimit* on
+    # /etc/systemd/system/redis.service with ini_file. That path is the
+    # Alias= symlink to redis-server.service, and ini_file's atomic write
+    # replaced the symlink with a standalone copy of the unit, so Redis had two
+    # services competing for port 6379: one held it and the other restart-looped
+    # (43k restarts on firth by 2026-12-24). The drop-in above replaces those
+    # settings; this removes the copy wherever it is still a regular file.
+    - name: Check for a standalone redis.service unit
+      ansible.builtin.stat:
+        path: /etc/systemd/system/redis.service
+        follow: false
+      register: water_gkhs_redis_alias_unit
+
+    - name: Remove standalone redis.service duplicating redis-server.service
+      ansible.builtin.file:
+        path: /etc/systemd/system/redis.service
+        state: absent
+      when: water_gkhs_redis_alias_unit.stat.exists and not water_gkhs_redis_alias_unit.stat.islnk
+      notify:
+        - Reload systemd

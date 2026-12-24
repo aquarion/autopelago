@@ -7,7 +7,7 @@
 
 - name: Restart redis
   ansible.builtin.service:
-    name: redis
+    name: redis-server
     state: restarted
 
 - name: Restart MySQL
