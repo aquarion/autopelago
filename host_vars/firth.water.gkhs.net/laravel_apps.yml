@@ -527,35 +527,35 @@ firth_laravel_app_apps:
         username: materialistic_staging
         password: "{{ vault_materialistic_staging_redis_password }}"
 
-  # optim: the Istic helpdesk (istic/optimistic). Email in, tickets by brand, replies.
-  # Named optim, not optimistic: the repo's deploy workflow signs in as "optim" and uses /home/docker/optim[-staging].
+  # optimistic: the Istic helpdesk (istic/optimistic). Email in, tickets by brand, replies.
+  # optim.istic.net spells the name with its domain; everything else is "optimistic".
   #
-  # Vault variables required - create host_vars/firth.water.gkhs.net/laravel/optim.vault.yml and
+  # Vault variables required - create host_vars/firth.water.gkhs.net/laravel/optimistic.vault.yml and
   # `ansible-vault encrypt` it BEFORE running the playbook, or the role fails templating the whole app list:
-  #   vault_optim_app_key                    vault_optim_staging_app_key
-  #   vault_optim_db_password                vault_optim_staging_db_password
-  #   vault_optim_redis_password             vault_optim_staging_redis_password
-  #   vault_optim_alchemistic_client_id      vault_optim_staging_alchemistic_client_id
-  #   vault_optim_alchemistic_client_secret  vault_optim_staging_alchemistic_client_secret
+  #   vault_optimistic_app_key                    vault_optimistic_staging_app_key
+  #   vault_optimistic_db_password                vault_optimistic_staging_db_password
+  #   vault_optimistic_redis_password             vault_optimistic_staging_redis_password
+  #   vault_optimistic_alchemistic_client_id      vault_optimistic_staging_alchemistic_client_id
+  #   vault_optimistic_alchemistic_client_secret  vault_optimistic_staging_alchemistic_client_secret
   # The Alchemistic pairs come from `php artisan passport:client` on manage.istic.systems (confidential client,
   # redirect <app_url>/auth/callback), one client for each environment.
   #
-  # The S3 access keys aren't in that file: the role creates them and writes optim_aws.vault.yml and
-  # optim-staging_aws.vault.yml beside it. Commit both.
+  # The S3 access keys aren't in that file: the role creates them and writes optimistic_aws.vault.yml and
+  # optimistic-staging_aws.vault.yml beside it. Commit both.
   #
   # The `latest` image only exists after the first release. Until then, run the playbook with
   # --skip-tags laravel_apps_deploy, or it stops here; istic/optimistic's CI starts the staging containers.
   #
   # No mail: block - each brand sends through its own Postmark or SES account, set up inside the app.
-  - name: optim
+  - name: optimistic
     image: ghcr.io/istic/optimistic
     image_tag: latest
     backend: fpm
     port: 9011
     server_name: optim.istic.net
     app_url: https://optim.istic.net
-    app_key: "{{ vault_optim_app_key }}"
-    app_name: Istic Helpdesk
+    app_key: "{{ vault_optimistic_app_key }}"
+    app_name: Optimistic
     ssl_snippet: istic
     client_max_body_size: 64m # inbound email arrives as webhooks of up to ~47 MB; matches the image's post_max_size
     github_repo: istic/optimistic
@@ -569,46 +569,46 @@ firth_laravel_app_apps:
     additional_env:
       SESSION_SECURE_COOKIE: "true"
       ALCHEMISTIC_URL: https://manage.istic.systems
-      ALCHEMISTIC_CLIENT_ID: "{{ vault_optim_alchemistic_client_id }}"
-      ALCHEMISTIC_CLIENT_SECRET: "{{ vault_optim_alchemistic_client_secret }}"
+      ALCHEMISTIC_CLIENT_ID: "{{ vault_optimistic_alchemistic_client_id }}"
+      ALCHEMISTIC_CLIENT_SECRET: "{{ vault_optimistic_alchemistic_client_secret }}"
       HELPDESK_REPLY_DOMAIN: help.istic.systems
     s3: # attachments and saved emails
       # Don't start these names with "helpdesk-": istic/optimistic's Terraform role can change anything that does.
-      bucket: optim-files-production
+      bucket: optimistic-files-production
       region: eu-west-1
-      env: &optim_s3_env
+      env: &optimistic_s3_env
         bucket: HELPDESK_FILES_BUCKET
         region: HELPDESK_FILES_REGION
         key: HELPDESK_FILES_KEY
         secret: HELPDESK_FILES_SECRET
     mysql:
-      db_name: optim
-      db_user: optim
-      db_password: "{{ vault_optim_db_password }}"
+      db_name: optimistic
+      db_user: optimistic
+      db_password: "{{ vault_optimistic_db_password }}"
     redis:
-      username: optim
-      password: "{{ vault_optim_redis_password }}"
+      username: optimistic
+      password: "{{ vault_optimistic_redis_password }}"
     staging:
       image_tag: staging
       port: 9012
       server_name: optim.istic.dev
       app_url: https://optim.istic.dev
-      app_key: "{{ vault_optim_staging_app_key }}"
+      app_key: "{{ vault_optimistic_staging_app_key }}"
       ssl_snippet: istic_dev
       additional_env: # replaces prod's entirely, so repeat shared keys
         SESSION_SECURE_COOKIE: "true"
         ALCHEMISTIC_URL: https://manage.istic.systems # Alchemistic has no staging deployment
-        ALCHEMISTIC_CLIENT_ID: "{{ vault_optim_staging_alchemistic_client_id }}"
-        ALCHEMISTIC_CLIENT_SECRET: "{{ vault_optim_staging_alchemistic_client_secret }}"
+        ALCHEMISTIC_CLIENT_ID: "{{ vault_optimistic_staging_alchemistic_client_id }}"
+        ALCHEMISTIC_CLIENT_SECRET: "{{ vault_optimistic_staging_alchemistic_client_secret }}"
         HELPDESK_REPLY_DOMAIN: help.istic.dev # not prod's, so the two never answer for each other's tickets
       s3:
-        bucket: optim-files-staging
+        bucket: optimistic-files-staging
         region: eu-west-1
-        env: *optim_s3_env
+        env: *optimistic_s3_env
       mysql:
-        db_name: optim_staging
-        db_user: optim_staging
-        db_password: "{{ vault_optim_staging_db_password }}"
+        db_name: optimistic_staging
+        db_user: optimistic_staging
+        db_password: "{{ vault_optimistic_staging_db_password }}"
       redis:
-        username: optim_staging
-        password: "{{ vault_optim_staging_redis_password }}"
+        username: optimistic_staging
+        password: "{{ vault_optimistic_staging_redis_password }}"

@@ -110,7 +110,7 @@ Ports currently in use:
 | thalium        | 8002        | 8003           |
 | lifestream-web | 9007        | 9008           |
 | materialistic  | 9009        | 9010           |
-| optim          | 9011        | 9012           |
+| optimistic     | 9011        | 9012           |
 
 Pick the next available port. FPM apps use 9xxx; octane apps use 8xxx by convention.
 
