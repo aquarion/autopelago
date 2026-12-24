@@ -12,6 +12,9 @@
   vars:
     ansible_python_interpreter: "{{ ansible_playbook_python }}"
     firth_laravel_app_s3_user: "{{ fla_ctx.name }}-s3"
+    firth_laravel_app_s3_tags:
+      Application: "{{ fla_ctx.system_user }}" # the app's name, without -staging
+      Environment: "{{ fla_ctx.app_env }}"
     firth_laravel_app_s3_var_prefix: "vault_{{ fla_ctx.name | replace('-', '_') }}_aws"
     firth_laravel_app_s3_vault_file: "{{ playbook_dir }}/host_vars/{{ inventory_hostname }}/laravel/{{ fla_ctx.name }}_aws.vault.yml"
     firth_laravel_app_s3_recorded_key_id: "{{ lookup('ansible.builtin.vars', firth_laravel_app_s3_var_prefix ~ '_access_key_id', default='') }}"
@@ -32,6 +35,7 @@
           block_public_policy: true
           ignore_public_acls: true
           restrict_public_buckets: true
+        tags: "{{ firth_laravel_app_s3_tags }}"
 
     # Versioning is the backup: anything deleted or overwritten can be restored until this removes it
     - name: Expire old file versions after 30 days for {{ fla_ctx.name }}
@@ -66,6 +70,7 @@
             - Effect: Allow
               Action: "s3:ListBucket"
               Resource: "arn:aws:s3:::{{ fla_ctx.s3.bucket }}"
+        tags: "{{ firth_laravel_app_s3_tags }}"
       register: firth_laravel_app_s3_policy
 
     - name: Create IAM user for {{ fla_ctx.name }}
@@ -75,6 +80,7 @@
         profile: "{{ firth_laravel_app_s3_aws_profile }}"
         managed_policies:
           - "{{ firth_laravel_app_s3_policy.policy.arn }}"
+        tags: "{{ firth_laravel_app_s3_tags }}"
 
     - name: List IAM access keys for {{ fla_ctx.name }}
       amazon.aws.iam_access_key_info:
