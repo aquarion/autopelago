@@ -208,7 +208,7 @@ server {
 server {
   listen 443 ssl proxy_protocol;
   listen [::]:443 ssl proxy_protocol;
-  server_name *.istic.net;
+  server_name *.istic.net *.istic.systems istic.systems;
   include /etc/nginx/snippets/ssl/istic_ssl.conf;
 
   add_header X-WhyAmI "miscweb istic.net";
@@ -282,12 +282,10 @@ server {
 }
 
 
-
 #                 _            _
 #  __ ___ _ _  _| |_ ___ _ __(_)___
 # / _/ _ \ ' \| |  _/ -_) '__|  / _ \
 # \__\___/_||_|_|\__\___|_|  |_\___/
-
 server {
   listen 443 ssl proxy_protocol;
   listen [::]:443 ssl proxy_protocol;
