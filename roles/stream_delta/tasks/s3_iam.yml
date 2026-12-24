@@ -19,6 +19,8 @@
           Principal: "*"
           Action: "s3:GetObject"
           Resource: "arn:aws:s3:::{{ stream_delta_aws_bucket }}/*"
+    tags: "{{ stream_delta_aws_tags }}"
+    purge_tags: false
 
 # The Pick a Game dice load box art as WebGL textures with crossOrigin, which the browser rejects
 # without an Access-Control-Allow-Origin header. The objects are already public-read.
@@ -55,6 +57,8 @@
           Resource: "arn:aws:s3:::{{ stream_delta_aws_bucket }}/*"
   register: stream_delta_iam_policy
 
+# The user and policy are tagged by the next two tasks, not where they're created: the rescue in general.yml
+# deletes a user or policy whose create task reports "changed", and tagging an existing one would do that.
 - name: Attach logo bucket policy to IAM user
   amazon.aws.iam_user:
     name: "{{ stream_delta_aws_iam_user }}"
@@ -62,6 +66,16 @@
     aws_profile: istic
     managed_policies:
       - "{{ stream_delta_iam_policy.policy.arn }}"
+    tags: "{{ stream_delta_aws_tags }}"
+    purge_tags: false
+
+- name: Tag logo bucket policy
+  amazon.aws.iam_managed_policy:
+    policy_name: stream-delta-logos-policy
+    state: present
+    aws_profile: istic
+    tags: "{{ stream_delta_aws_tags }}"
+    purge_tags: false
 
 # Access key management
 - name: Check if credentials file already exists

@@ -30,6 +30,9 @@ server {
     access_log /var/log/nginx/{{ fla_ctx.name }}.access.log;
 
     add_header X-WhyAmI {{ fla_ctx.name }};
+{% if fla_ctx.client_max_body_size %}
+    client_max_body_size {{ fla_ctx.client_max_body_size }};
+{% endif %}
 
     location /build/ {
         alias {{ docker_root }}/{{ fla_ctx.name }}/public/build/;

@@ -2,6 +2,7 @@
 - name: Reset staging files changed state
   ansible.builtin.set_fact:
     firth_laravel_app_files_changed: false
+    firth_laravel_app_s3_credentials: {}
   tags: [always, firth_laravel_app, firth_laravel_app_install]
 
 - name: Create staging working directory for {{ fla.name }}
@@ -49,11 +50,13 @@
       worker: "{{ fla.staging.worker | default(fla.worker | default(false)) }}"
       worker_command: "{{ fla.staging.worker_command | default(fla.worker_command | default('queue:work')) }}"
       scheduler: "{{ fla.staging.scheduler | default(fla.scheduler | default(false)) }}"
+      client_max_body_size: "{{ fla.staging.client_max_body_size | default(fla.client_max_body_size | default('')) }}"
       otel: "{{ fla.staging.otel | default(fla.otel | default(signoz_ingester_default_protocol)) }}"
       workdir: "{{ fla.staging.workdir | default(fla.workdir | default('/var/www/html')) }}"
       mysql: "{{ fla.staging.mysql | default({}) }}"
       redis: "{{ fla.staging.redis | default({}) }}"
       elasticsearch: "{{ fla.staging.elasticsearch | default(fla.elasticsearch | default({})) }}"
+      s3: "{{ fla.staging.s3 | default({}) }}"
       mail: "{{ fla.mail | default({}) }}"
       additional_env: "{{ fla.staging.additional_env | default(fla.additional_env | default({})) }}"
       additional_files: "{{ fla.staging.additional_files | default(fla.additional_files | default([])) }}"
@@ -76,6 +79,11 @@
 - name: Provision staging Elasticsearch for {{ fla.name }}
   ansible.builtin.include_tasks: elasticsearch.yml
   when: fla_ctx.elasticsearch | length > 0
+  tags: [firth_laravel_app, firth_laravel_app_install]
+
+- name: Provision staging S3 for {{ fla.name }}
+  ansible.builtin.include_tasks: s3.yml
+  when: fla_ctx.s3 | length > 0
   tags: [firth_laravel_app, firth_laravel_app_install]
 
 - name: Deploy staging additional files for {{ fla.name }}

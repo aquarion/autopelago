@@ -38,6 +38,12 @@ firth_laravel_app_apps:
   #     from_address: "support@istic.net"
   #     from_name: "Example Support"
   #  browser_otel: true # optional - adds this app's origin to the OTLP ingester's CORS allow-list (roles/firth_nginx/templates/nginx_confd/cors_otlp_ingest.conf) for browser-side OTel Web SDK telemetry. Defaults to false. Staging inherits this unless overridden under staging:.
+  #  s3: # optional - creates a private, versioned bucket and an IAM user for it. The role writes the access key to
+  #      # laravel/<name>_aws.vault.yml (staging: <name>-staging_aws.vault.yml); commit that file. Not inherited by staging.
+  #    bucket: example-files
+  #    region: eu-west-1
+  #    env: # optional - the variable names the app reads; these are the defaults
+  #      { bucket: AWS_BUCKET, region: AWS_DEFAULT_REGION, key: AWS_ACCESS_KEY_ID, secret: AWS_SECRET_ACCESS_KEY }
   #  additional_env: # optional additional environment variables to pass to the container, can be used for things like third-party API keys
   #    EXAMPLE_API_KEY: "{{ vault_example_api_key }}"
   #  additional_volumes: # optional extra bind mounts/named volumes for the container
@@ -48,7 +54,8 @@ firth_laravel_app_apps:
   #    # caution: if the app uses SQLite (DB_DATABASE pointing at a bind-mounted .sqlite file), running scheduler
   #    # and worker containers together adds concurrent writers and can hit "database is locked" under contention
   #  worker: true # optional - runs a queue worker in its own container
-  #  worker_command: horizon # optional - defaults to "queue:work"
+  #  worker_command: horizon # optional - defaults to "queue:work"; options are allowed, e.g. "queue:work --timeout=80"
+  #  client_max_body_size: 64m # optional - nginx's request size limit for this app. Defaults to nginx's own default. Staging inherits this.
   #  staging: # optional staging config, if you want a separate staging environment with a different image tag and environment variables
   #      ## This is a duplicate of the config above, but with overrides for staging.
   #      ## The staging image should be built and pushed to GHCR by your CI pipeline when you push to your staging branch.
@@ -522,3 +529,89 @@ firth_laravel_app_apps:
       redis:
         username: materialistic_staging
         password: "{{ vault_materialistic_staging_redis_password }}"
+
+  # optimistic: the Istic helpdesk (istic/optimistic). Email in, tickets by brand, replies.
+  # optim.istic.net spells the name with its domain; everything else is "optimistic".
+  #
+  # Vault variables required - create host_vars/firth.water.gkhs.net/laravel/optimistic.vault.yml and
+  # `ansible-vault encrypt` it BEFORE running the playbook, or the role fails templating the whole app list:
+  #   vault_optimistic_app_key                    vault_optimistic_staging_app_key
+  #   vault_optimistic_db_password                vault_optimistic_staging_db_password
+  #   vault_optimistic_redis_password             vault_optimistic_staging_redis_password
+  #   vault_optimistic_alchemistic_client_id      vault_optimistic_staging_alchemistic_client_id
+  #   vault_optimistic_alchemistic_client_secret  vault_optimistic_staging_alchemistic_client_secret
+  # The Alchemistic pairs come from `php artisan passport:client` on manage.istic.systems (confidential client,
+  # redirect <app_url>/auth/callback), one client for each environment.
+  #
+  # The S3 access keys aren't in that file: the role creates them and writes optimistic_aws.vault.yml and
+  # optimistic-staging_aws.vault.yml beside it. Commit both.
+  #
+  # The `latest` image only exists after the first release. Until then, run the playbook with
+  # --skip-tags laravel_apps_deploy, or it stops here; istic/optimistic's CI starts the staging containers.
+  #
+  # No mail: block - each brand sends through its own Postmark or SES account, set up inside the app.
+  - name: optimistic
+    image: ghcr.io/istic/optimistic
+    image_tag: latest
+    backend: fpm
+    port: 9011
+    server_name: optim.istic.net
+    app_url: https://optim.istic.net
+    app_key: "{{ vault_optimistic_app_key }}"
+    app_name: Optimistic
+    ssl_snippet: istic
+    client_max_body_size: 64m # inbound email arrives as webhooks of up to ~47 MB; matches the image's post_max_size
+    github_repo: istic/optimistic
+    github_deploy_token: "{{ laravel_apps_deploy_token_istic }}"
+    ghcr_username: "{{ ghcr_username }}"
+    ghcr_token: "{{ ghcr_token }}"
+    browser_otel: true # starter-kit template ships browser OTel error reporting
+    worker: true
+    worker_command: queue:work --timeout=80 # large emails need over the default 60s; must stay under the queue's 90s retry_after
+    scheduler: true # retries stuck emails, collects missed ones, prunes old copies
+    additional_env:
+      SESSION_SECURE_COOKIE: "true"
+      ALCHEMISTIC_URL: https://manage.istic.systems
+      ALCHEMISTIC_CLIENT_ID: "{{ vault_optimistic_alchemistic_client_id }}"
+      ALCHEMISTIC_CLIENT_SECRET: "{{ vault_optimistic_alchemistic_client_secret }}"
+      HELPDESK_REPLY_DOMAIN: help.istic.systems
+    s3: # attachments and saved emails
+      # Don't start these names with "helpdesk-": istic/optimistic's Terraform role can change anything that does.
+      bucket: optimistic-files-production
+      region: eu-west-1
+      env: &optimistic_s3_env
+        bucket: HELPDESK_FILES_BUCKET
+        region: HELPDESK_FILES_REGION
+        key: HELPDESK_FILES_KEY
+        secret: HELPDESK_FILES_SECRET
+    mysql:
+      db_name: optimistic
+      db_user: optimistic
+      db_password: "{{ vault_optimistic_db_password }}"
+    redis:
+      username: optimistic
+      password: "{{ vault_optimistic_redis_password }}"
+    staging:
+      image_tag: staging
+      port: 9012
+      server_name: optim.istic.dev
+      app_url: https://optim.istic.dev
+      app_key: "{{ vault_optimistic_staging_app_key }}"
+      ssl_snippet: istic_dev
+      additional_env: # replaces prod's entirely, so repeat shared keys
+        SESSION_SECURE_COOKIE: "true"
+        ALCHEMISTIC_URL: https://manage.istic.systems # Alchemistic has no staging deployment
+        ALCHEMISTIC_CLIENT_ID: "{{ vault_optimistic_staging_alchemistic_client_id }}"
+        ALCHEMISTIC_CLIENT_SECRET: "{{ vault_optimistic_staging_alchemistic_client_secret }}"
+        HELPDESK_REPLY_DOMAIN: help.istic.dev # not prod's, so the two never answer for each other's tickets
+      s3:
+        bucket: optimistic-files-staging
+        region: eu-west-1
+        env: *optimistic_s3_env
+      mysql:
+        db_name: optimistic_staging
+        db_user: optimistic_staging
+        db_password: "{{ vault_optimistic_staging_db_password }}"
+      redis:
+        username: optimistic_staging
+        password: "{{ vault_optimistic_staging_redis_password }}"
