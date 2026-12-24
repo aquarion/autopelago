@@ -131,8 +131,10 @@
           - { name: firth, type: A, value: "{{ firth_ip }}" }
           - { name: tributary, type: A, value: "{{ firth_ip }}" }
           - { name: manage, type: A, value: "{{ loadbalancer_ip }}" }
-          # The helpdesk's reply domain; nginx redirects browsers to optim.istic.net. Its MX comes when production has SES or Postmark.
+          # The helpdesk's reply domain; nginx redirects browsers to optim.istic.net. Mail to it is received by SES, which
+          # istic/optimistic's Terraform sets up in this same AWS account.
           - { name: help, type: A, value: "{{ loadbalancer_ip }}" }
+          - { name: help, type: MX, value: 10 inbound-smtp.eu-west-1.amazonaws.com. }
           - { name: files-voyeur, type: A, value: d14zhwhwrp2p47.cloudfront.net., alias: true, alias_hosted_zone_id: Z2FDTNDATAQYW2 }
           - { name: _f210fac1759ae4a6cd375df08ab6de4c, type: CNAME, value: _eae841e7d9904b7f2792cec3dbd82da6.zrvsvrxrgs.acm-validations.aws. }
           - { name: elasticsearch.svc, type: CNAME, state: absent, value: "{{ firth_ip }}" }
