@@ -1,61 +1,76 @@
 # {{ ansible_managed }}
-upstream container-ludoistic-wordpress { server 127.0.0.1:2180; }
+upstream container-ludoistic-wordpress {
+  server 127.0.0.1:2180;
+}
 
 server {
-    listen      80;
-    listen [::]:80;
-    server_name
-      ludoistic.com ludoistic.net
-      *.ludoistic.com *.ludoistic.net
-      *.larp.me;
-    include /etc/nginx/snippets/errors.conf;
-    client_max_body_size 32M;
-    add_header X-WhyAmI "ludoistic-wordpress redirect";
-    return 301 https://$host$request_uri;
+  listen 80;
+  listen [::]:80;
+  server_name
+  ludoistic.com ludoistic.net
+  *.ludoistic.com *.ludoistic.net
+  *.larp.me;
+  include /etc/nginx/snippets/errors.conf;
+  client_max_body_size 32M;
+  add_header X-WhyAmI "ludoistic-wordpress redirect";
+  return 301 https://$host$request_uri;
 }
 
 
 server {
-    listen 443 ssl proxy_protocol;
-    listen [::]:443 ssl proxy_protocol;
-    server_name
-      ludoistic.com ludoistic.net
-      *.ludoistic.com *.ludoistic.net;
-    add_header X-WhyAmI ludoistic-wordpress;
-    include /etc/nginx/snippets/ssl/ludoistic_ssl.conf;
+  listen 443 ssl proxy_protocol;
+  listen [::]:443 ssl proxy_protocol;
+  server_name
+  ludoistic.com ludoistic.net
+  *.ludoistic.com *.ludoistic.net;
+  add_header X-WhyAmI ludoistic-wordpress;
+  include /etc/nginx/snippets/ssl/ludoistic_ssl.conf;
 
-    error_log  /var/log/nginx/ludoistic-wordpress.error.log;
-    access_log /var/log/nginx/ludoistic-wordpress.access.log;
+  error_log /var/log/nginx/ludoistic-wordpress.error.log;
+  access_log /var/log/nginx/ludoistic-wordpress.access.log;
 
-  location    / {
+  location / {
     proxy_pass http://container-ludoistic-wordpress;
     proxy_set_header Host $http_host;
     proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Proto $scheme;
   }
   include /etc/nginx/snippets/errors.conf;
-   client_max_body_size 32M;
+  client_max_body_size 32M;
 }
 
 
 server {
-    listen 443 ssl proxy_protocol;
-    listen [::]:443 ssl proxy_protocol;
-    server_name
-      *.larp.me;
-    add_header X-WhyAmI ludoistic-wordpress;
-    add_header Access-Control-Allow-Origin $cors_origin_ludoistic always;
-    include /etc/nginx/snippets/ssl/larpme_ssl.conf;
+  listen 443 ssl proxy_protocol;
+  listen [::]:443 ssl proxy_protocol;
+  server_name www.ludoistic.com www.ludoistic.net;
+  add_header X-WhyAmI ludoistic-www-redirect;
+  include /etc/nginx/snippets/ssl/ludoistic_ssl.conf;
 
-    error_log  /var/log/nginx/ludoistic-wordpress.error.log;
-    access_log /var/log/nginx/ludoistic-wordpress.access.log;
+  return 301 https://ludoistic.com
 
-  location    / {
+  include /etc/nginx/snippets/errors.conf;
+  client_max_body_size 32M;
+}
+
+
+server {
+  listen 443 ssl proxy_protocol;
+  listen [::]:443 ssl proxy_protocol;
+  server_name
+  *.larp.me;
+  add_header X-WhyAmI ludoistic-wordpress;
+  add_header Access-Control-Allow-Origin $cors_origin_ludoistic always;
+  include /etc/nginx/snippets/ssl/larpme_ssl.conf;
+
+  error_log /var/log/nginx/ludoistic-wordpress.error.log;
+  access_log /var/log/nginx/ludoistic-wordpress.access.log;
+
+  location / {
     proxy_pass http://container-ludoistic-wordpress;
     proxy_set_header Host $http_host;
     proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Proto $scheme;
   }
   include /etc/nginx/snippets/errors.conf;
-   client_max_body_size 32M;
-}
+  client_max_body_size 32M;
