@@ -1,3 +1,4 @@
+---
 nginx_add_www:
   - aquarionics.com
   - cleartextcontent.co.uk
