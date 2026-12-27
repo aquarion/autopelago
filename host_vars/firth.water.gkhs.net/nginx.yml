@@ -4,7 +4,6 @@ nginx_add_www:
   - carcosadreams.co.uk
   - deathuntodarkness.org
 nginx_remove_www:
-  - ludoistic.com
   - omnyom.com
   - factionfiction.net
   - warehousebasement.com
