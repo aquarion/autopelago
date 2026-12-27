@@ -47,7 +47,7 @@ server {
   add_header X-WhyAmI ludoistic-www-redirect;
   include /etc/nginx/snippets/ssl/ludoistic_ssl.conf;
 
-  return 301 https://ludoistic.com
+  return 301 https://ludoistic.com;
 
   include /etc/nginx/snippets/errors.conf;
   client_max_body_size 32M;
@@ -74,3 +74,4 @@ server {
   }
   include /etc/nginx/snippets/errors.conf;
   client_max_body_size 32M;
+}
