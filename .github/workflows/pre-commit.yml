@@ -26,7 +26,8 @@ jobs:
         with:
           python-version: "3.14"
       - name: Install ansible
-        run: pip install ansible-core
+        # Pinned: this job holds the vault password. Range matches requirements.txt's ansible.
+        run: pip install 'ansible-core>=2.20,<2.22'
       - name: Check every vault file decrypts
         env:
           VAULTPASSWORD: ${{ secrets.VAULTPASSWORD }}
