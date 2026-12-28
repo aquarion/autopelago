@@ -32,10 +32,14 @@ jobs:
           path: |
             ~/.ansible/collections
             galaxy-roles
-          key: galaxy-${{ runner.os }}-${{ hashFiles('requirements.yml') }}
+          key: galaxy-${{ runner.os }}-${{ hashFiles('requirements.yml', 'requirements-git.yml') }}
       - name: Install galaxy collections and roles
         if: steps.galaxy-cache.outputs.cache-hit != 'true'
         run: |
-          ansible-galaxy collection install -r requirements.yml
-          ansible-galaxy role install -r requirements.yml
+          if ! { ansible-galaxy collection install -r requirements.yml &&
+                 ansible-galaxy role install -r requirements.yml; }; then
+            echo "::warning::Galaxy install failed, falling back to GitHub (requirements-git.yml)"
+            ansible-galaxy collection install -r requirements-git.yml --no-deps --force
+            ansible-galaxy role install -r requirements-git.yml --force
+          fi
       - uses: pre-commit/action@v3.0.1
