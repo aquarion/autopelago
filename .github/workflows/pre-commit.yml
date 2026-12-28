@@ -42,4 +42,8 @@ jobs:
             ansible-galaxy collection install -r requirements-git.yml --no-deps --force
             ansible-galaxy role install -r requirements-git.yml --force
           fi
+      - name: Stop ansible-lint re-installing from Galaxy (already installed above)
+        run: |
+          sed -i 's/^offline: false/offline: true/' .ansible-lint
+          git update-index --assume-unchanged .ansible-lint
       - uses: pre-commit/action@v3.0.1
