@@ -34,6 +34,7 @@
       - { name: "@", type: A, value: "{{ loadbalancer_ip }}" }
       - { name: www, type: A, value: "{{ loadbalancer_ip }}" }
       - { name: beta, type: A, value: "{{ loadbalancer_ip }}" }
+      - { name: "_atproto", type: "TXT", value: "did=did:plc:t4wi3aqg3m4cmkeztgzuljp3" }
   tags:
     - bloomfeedapp
 
