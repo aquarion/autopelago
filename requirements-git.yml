@@ -1,8 +1,8 @@
 ---
-# CI fallback for when Ansible Galaxy is down. Mirrors requirements.yml, but
-# installs the same pinned versions from GitHub tags. Keep versions in sync
-# with requirements.yml. Install collections with --no-deps (Galaxy would be
-# needed to resolve them).
+# GENERATED from requirements.yml by bin/sync_requirements_git.py (pre-commit).
+# Do not edit by hand. CI fallback for when Ansible Galaxy is down: installs
+# the same pinned versions from GitHub tags. Collections must be installed
+# with --no-deps (Galaxy would be needed to resolve them).
 collections:
   - name: https://github.com/ansible-collections/amazon.aws.git
     type: git
