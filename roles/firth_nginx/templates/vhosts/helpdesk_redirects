@@ -1,0 +1,24 @@
+# {{ ansible_managed }}
+# The helpdesk's reply domains, seen in the addresses on its emails. Mail goes to SES (see firth_dns); browsers go to the helpdesk.
+{% for redirect in [
+  {'from': 'help.istic.systems', 'to': 'optim.istic.net', 'ssl_snippet': 'istic'},
+  {'from': 'help.istic.dev', 'to': 'optim.istic.dev', 'ssl_snippet': 'istic_dev'},
+] %}
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name {{ redirect.from }};
+    return 301 https://{{ redirect.to }}$request_uri;
+}
+
+server {
+    listen 443 ssl proxy_protocol;
+    listen [::]:443 ssl proxy_protocol;
+    server_name {{ redirect.from }};
+
+    include /etc/nginx/snippets/ssl/{{ redirect.ssl_snippet }}_ssl.conf;
+
+    return 301 https://{{ redirect.to }}$request_uri;
+}
+{% endfor %}

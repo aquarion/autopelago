@@ -65,7 +65,8 @@ In `host_vars/firth.water.gkhs.net/laravel_apps.yml`, add an entry to `firth_lar
   ghcr_username: "{{ ghcr_username }}"
   ghcr_token: "{{ ghcr_token }}"
   worker: false                              # optional; spin up a second container running the queue worker
-  worker_command: queue:work                 # optional; artisan command for the worker (default: queue:work, use 'horizon' for Laravel Horizon)
+  worker_command: queue:work                 # optional; artisan command for the worker (default: queue:work, use 'horizon' for Laravel Horizon; options are allowed)
+  client_max_body_size: 64m                  # optional; nginx request size limit (default: nginx's own)
   mysql:
     db_name: myapp
     db_user: myapp
@@ -85,6 +86,9 @@ In `host_vars/firth.water.gkhs.net/laravel_apps.yml`, add an entry to `firth_lar
     password: "{{ vault_myapp_es_pass }}"
     index_pattern: "myapp-*"             # optional; defaults to "<name>-*"
     host: "{{ firth_elasticsearch_host }}"          # optional; defaults to host.docker.internal
+  s3:                                      # optional; private bucket plus an IAM user for it
+    bucket: myapp-files
+    region: eu-west-1
   additional_env:                          # optional; arbitrary env vars passed to the container
     MY_API_KEY: "{{ vault_myapp_api_key }}"
   additional_files:                        # optional; files copied into container at storage/app/<dest>
@@ -106,6 +110,7 @@ Ports currently in use:
 | thalium        | 8002        | 8003           |
 | lifestream-web | 9007        | 9008           |
 | materialistic  | 9009        | 9010           |
+| optimistic     | 9011        | 9012           |
 
 Pick the next available port. FPM apps use 9xxx; octane apps use 8xxx by convention.
 
@@ -132,7 +137,7 @@ Add a `staging:` block to the app entry to get a second deployment at a separate
       MY_API_KEY: "{{ vault_myapp_staging_api_key }}"
 ```
 
-Staging inherits `mail`, `worker`, `worker_command`, `workdir`, `ssl_snippet`, `www_redirect`, `nginx_snippet`, `additional_files`, and `additional_env` from the prod entry unless overridden. Note that `additional_env` is replaced entirely if provided — it is not merged with the prod value.
+Staging inherits `mail`, `worker`, `worker_command`, `client_max_body_size`, `workdir`, `ssl_snippet`, `www_redirect`, `nginx_snippet`, `additional_files`, and `additional_env` from the prod entry unless overridden. Note that `additional_env` is replaced entirely if provided — it is not merged with the prod value.
 
 ### Optional: Elasticsearch
 
@@ -151,6 +156,20 @@ If the app needs Elasticsearch, add an `elasticsearch:` block to the app entry. 
 | `ELASTICSEARCH_PASS` | `password:` |
 
 Staging inherits the prod `elasticsearch:` block unless overridden. If you need separate staging credentials, add an `elasticsearch:` key under `staging:` — note the staging username should differ from prod to ensure a separate ES user is created.
+
+### Optional: S3
+
+Add an `s3:` block with a `bucket` and `region`. The role will, using the `istic` AWS profile on the machine running the playbook:
+
+1. Create a private, versioned bucket that keeps deleted or overwritten files for 30 days
+2. Create an IAM user, `<appname>-s3`, that can only read, write and delete files in that bucket
+3. Create its access key and write it to `host_vars/firth.water.gkhs.net/laravel/<appname>_aws.vault.yml`, encrypted
+4. Tag the bucket, user and policy with `Application` (the app's name) and `Environment` (`production` or `staging`)
+5. Inject `AWS_BUCKET`, `AWS_DEFAULT_REGION`, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` into the container. Set `s3.env` if the app reads other names
+
+**Commit the vault file it writes.** Runs without it stop, because AWS never shows the secret again. If the file is lost, add `-e firth_laravel_app_s3_replace_key=<appname>` (or `<appname>-staging`) to replace the key. A running app can't reach its files until it is redeployed, so don't skip `laravel_apps_deploy` on that run.
+
+Staging doesn't inherit the block, so that it never shares production's bucket: give it its own under `staging:`.
 
 ### Optional: custom nginx locations
 
