@@ -23,9 +23,28 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
-      - name: Install ansible and collections
+      - name: Install ansible
+        run: pip install ansible ansible-lint
+      - name: Cache galaxy collections and roles
+        id: galaxy-cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.ansible/collections
+            galaxy-roles
+          key: galaxy-${{ runner.os }}-${{ hashFiles('requirements.yml', 'requirements-git.yml') }}
+      - name: Install galaxy collections and roles
+        if: steps.galaxy-cache.outputs.cache-hit != 'true'
         run: |
-          pip install ansible ansible-lint
-          ansible-galaxy collection install -r requirements.yml
-          ansible-galaxy role install -r requirements.yml
+          if ! { ansible-galaxy collection install -r requirements.yml &&
+                 ansible-galaxy role install -r requirements.yml; }; then
+            echo "::warning::Galaxy install failed, falling back to GitHub (requirements-git.yml)"
+            ansible-galaxy collection install -r requirements-git.yml --no-deps --force
+            ansible-galaxy role install -r requirements-git.yml --force
+          fi
+      - name: Stop ansible-lint re-installing from Galaxy (already installed above)
+        run: |
+          sed -i 's/^offline: false/offline: true/' .ansible-lint
+          grep -q '^offline: true' .ansible-lint || { echo "::error::failed to set offline: true in .ansible-lint"; exit 1; }
+          git update-index --assume-unchanged .ansible-lint
       - uses: pre-commit/action@v3.0.1
