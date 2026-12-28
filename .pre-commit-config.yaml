@@ -27,7 +27,7 @@ repos:
         entry: bin/sync_requirements_git.py
         language: python
         additional_dependencies: ["pyyaml"]
-        files: ^requirements(-git)?\.yml$
+        files: ^(requirements(-git)?\.yml|bin/sync_requirements_git\.py)$
         pass_filenames: false
   - repo: https://github.com/bridgecrewio/checkov
     rev: 3.3.8

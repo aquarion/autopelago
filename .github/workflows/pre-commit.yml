@@ -45,5 +45,6 @@ jobs:
       - name: Stop ansible-lint re-installing from Galaxy (already installed above)
         run: |
           sed -i 's/^offline: false/offline: true/' .ansible-lint
+          grep -q '^offline: true' .ansible-lint || { echo "::error::failed to set offline: true in .ansible-lint"; exit 1; }
           git update-index --assume-unchanged .ansible-lint
       - uses: pre-commit/action@v3.0.1

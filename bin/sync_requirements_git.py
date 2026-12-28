@@ -8,6 +8,7 @@ Assumes collections live at github.com/ansible-collections/<namespace.name>
 and roles are geerlingguy.<x> -> github.com/geerlingguy/ansible-role-<x>.
 """
 
+import re
 import sys
 from pathlib import Path
 
@@ -24,9 +25,32 @@ HEADER = """\
 """
 
 
+def validate(req: object) -> list[str]:
+    """Return problems that would make the GitHub fallback unusable."""
+    if not isinstance(req, dict):
+        return ["requirements.yml must be a mapping"]
+    errors = []
+    for section in ("collections", "roles"):
+        entries = req.get(section)
+        if not isinstance(entries, list):
+            errors.append(f"missing or non-list '{section}:' section")
+            continue
+        for e in entries:
+            if not isinstance(e, dict) or "name" not in e:
+                errors.append(f"{section}: entry must be a mapping with a name: {e!r}")
+            elif not re.fullmatch(r"\d+\.\d+\.\d+", str(e.get("version", ""))):
+                errors.append(
+                    f"{section}: {e['name']} needs an exact X.Y.Z version, got {e.get('version')!r}"
+                )
+    return errors
+
+
 def main() -> int:
     """Write requirements-git.yml; return a process exit code."""
     req = yaml.safe_load((ROOT / "requirements.yml").read_text())
+    if errors := validate(req):
+        print("\n".join(f"sync_requirements_git: {e}" for e in errors), file=sys.stderr)
+        return 1
     out = [HEADER, "collections:\n"]
     for c in req["collections"]:
         out.append(
