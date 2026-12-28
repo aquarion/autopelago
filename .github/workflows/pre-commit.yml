@@ -10,6 +10,45 @@ permissions:
   contents: read
 
 jobs:
+  # Separate job so the vault password is never visible to third-party hooks.
+  vault-decrypt:
+    # Dependabot and fork PRs don't receive secrets
+    if: >-
+      github.actor != 'dependabot[bot]' &&
+      (github.event_name == 'push' ||
+      github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Install ansible
+        run: pip install ansible-core
+      - name: Check every vault file decrypts
+        env:
+          VAULTPASSWORD: ${{ secrets.VAULTPASSWORD }}
+        run: |
+          export ANSIBLE_VAULT_PASSWORD_FILE="$RUNNER_TEMP/vault_pass"
+          printf '%s\n' "$VAULTPASSWORD" > "$ANSIBLE_VAULT_PASSWORD_FILE"
+          failed=0
+          while IFS= read -r -d '' file; do
+            if ! ansible-vault view "$file" > /dev/null; then
+              echo "::error file=$file::does not decrypt"
+              failed=1
+            fi
+          done < <(git ls-files -z '*.vault.*')
+          # ansible-lint only warns on unparseable vault files; this fails.
+          # Output is discarded: parse errors can quote secrets into the log.
+          if ! ansible-inventory --list > /dev/null 2>&1; then
+            echo "::error::inventory vars failed to load, run ansible-inventory --list locally"
+            failed=1
+          fi
+          rm "$ANSIBLE_VAULT_PASSWORD_FILE"
+          exit "$failed"
+
   pre-commit:
     runs-on: ubuntu-latest
     steps:
