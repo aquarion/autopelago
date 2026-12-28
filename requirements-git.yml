@@ -1,0 +1,32 @@
+---
+# GENERATED from requirements.yml by bin/sync_requirements_git.py (pre-commit).
+# Do not edit by hand. CI fallback for when Ansible Galaxy is down: installs
+# the same pinned versions from GitHub tags. Collections must be installed
+# with --no-deps (Galaxy would be needed to resolve them).
+collections:
+  - name: https://github.com/ansible-collections/amazon.aws.git
+    type: git
+    version: "11.3.0"
+  - name: https://github.com/ansible-collections/community.aws.git
+    type: git
+    version: "11.2.2"
+  - name: https://github.com/ansible-collections/community.general.git
+    type: git
+    version: "13.0.0"
+  - name: https://github.com/ansible-collections/ansible.mysql.git
+    type: git
+    version: "5.0.1"
+  - name: https://github.com/ansible-collections/community.crypto.git
+    type: git
+    version: "3.2.1"
+  - name: https://github.com/ansible-collections/community.docker.git
+    type: git
+    version: "5.2.0"
+  - name: https://github.com/ansible-collections/ansible.posix.git
+    type: git
+    version: "2.2.0"
+roles:
+  - name: geerlingguy.nodejs
+    src: https://github.com/geerlingguy/ansible-role-nodejs
+    scm: git
+    version: "7.1.0"
