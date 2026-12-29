@@ -3,7 +3,9 @@
 name: SFTP Docker Service
 services:
   sftp:
-    image: atmoz/sftp
+    # Not :latest - upstream stopped updating that tag in 2024, leaving it on Debian 11 with an
+    # OpenSSH too old for post-quantum key exchange. The :debian tag is still rebuilt.
+    image: atmoz/sftp:debian
     ports:
         - "2222:22"
     volumes:
