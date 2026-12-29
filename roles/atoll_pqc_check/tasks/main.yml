@@ -1,0 +1,37 @@
+---
+- name: Deploy the post-quantum key exchange check
+  tags: pqc_check
+  block:
+    - name: Install the check
+      ansible.builtin.copy:
+        src: pqc_check.py
+        dest: /usr/local/bin/pqc-check
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Configure the check
+      ansible.builtin.template:
+        src: pqc-check.json.j2
+        dest: /etc/pqc-check.json
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Install the systemd units
+      ansible.builtin.template:
+        src: "{{ item }}.j2"
+        dest: "/etc/systemd/system/{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - pqc-check.service
+        - pqc-check.timer
+
+    - name: Enable the daily timer
+      ansible.builtin.systemd:
+        name: pqc-check.timer
+        daemon_reload: true
+        enabled: true
+        state: started

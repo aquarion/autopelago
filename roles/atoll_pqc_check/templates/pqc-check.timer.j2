@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Daily post-quantum key exchange check
+
+[Timer]
+OnCalendar={{ atoll_pqc_check_schedule }}
+RandomizedDelaySec=900
+Persistent=true
+
+[Install]
+WantedBy=timers.target

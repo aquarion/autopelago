@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Check that services prefer post-quantum key exchange
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+ExecStart=/usr/local/bin/pqc-check /etc/pqc-check.json
