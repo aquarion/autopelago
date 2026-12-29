@@ -1,0 +1,74 @@
+{
+  "alert": "Post-quantum key exchange check",
+  "alertType": "METRIC_BASED_ALERT",
+  "annotations": {
+    "description": "Failing service: {{$target}}. If no service is named, the daily check has stopped reporting. For the reason, run on atoll: journalctl -u pqc-check.service -n 30",
+    "summary": "Post-quantum check needs attention"
+  },
+  "condition": {
+    "absentFor": 5,
+    "alertOnAbsent": true,
+    "compositeQuery": {
+      "panelType": "graph",
+      "queries": [
+        {
+          "spec": {
+            "aggregations": [
+              {
+                "metricName": "pqc_check.pass",
+                "spaceAggregation": "min",
+                "timeAggregation": "latest"
+              }
+            ],
+            "groupBy": [
+              {
+                "fieldContext": "attribute",
+                "fieldDataType": "string",
+                "name": "target"
+              }
+            ],
+            "legend": "{{target}}",
+            "name": "A",
+            "signal": "metrics",
+            "stepInterval": 300
+          },
+          "type": "builder_query"
+        }
+      ],
+      "queryType": "builder"
+    },
+    "selectedQueryName": "A",
+    "thresholds": {
+      "kind": "basic",
+      "spec": [
+        {
+          "matchType": "last",
+          "name": "warning",
+          "op": "below",
+          "target": 1
+        }
+      ]
+    }
+  },
+  "description": "A service stopped preferring post-quantum key exchange, stopped accepting classical clients, or could not be reached. Also fires if the daily check has not reported for about 26 hours. Enable once the check has been deployed and has reported.",
+  "disabled": true,
+  "evaluation": {
+    "kind": "rolling",
+    "spec": {
+      "evalWindow": "26h",
+      "frequency": "15m"
+    }
+  },
+  "labels": {
+    "severity": "warning"
+  },
+  "notificationSettings": {
+    "renotify": {
+      "enabled": false,
+      "interval": "24h"
+    },
+    "usePolicy": true
+  },
+  "ruleType": "threshold_rule",
+  "schemaVersion": "v2alpha1"
+}

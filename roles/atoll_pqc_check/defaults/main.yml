@@ -1,6 +1,5 @@
 ---
-# Same address pattern as water_gkhs_listchanges.
-atoll_pqc_check_email: "nicholas+{{ ansible_facts['hostname'] }}cron@aquarionics.com"
+# Warnings come from a SigNoz alert on pqc_check.pass: see docs/signoz/pqc-check-alert.json.
 atoll_pqc_check_otlp_endpoint: https://otel-agents.svc.istic.systems
 atoll_pqc_check_schedule: "*-*-* 07:00:00"
 

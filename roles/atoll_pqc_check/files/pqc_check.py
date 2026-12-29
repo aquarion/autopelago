@@ -9,13 +9,11 @@ classical-only clients. Exits 1 if any service fails.
 
 import json
 import os
-import smtplib
 import socket
 import struct
 import sys
 import time
 import urllib.request
-from email.message import EmailMessage
 
 TIMEOUT = 15
 RETRY_DELAY = 60
@@ -199,38 +197,20 @@ def send_metrics(endpoint, results):
         pass
 
 
-def send_email(address, subject, body):
-    """Hand a message to the mail server on this host."""
-    message = EmailMessage()
-    message["From"] = message["To"] = address
-    message["Subject"] = subject
-    message.set_content(body)
-    with smtplib.SMTP("127.0.0.1", 25, timeout=TIMEOUT) as server:
-        server.send_message(message)
-
-
 def main():
-    """Run every check, then report by log, metrics and (on failure) email."""
+    """Run every check, then log the results and send them to SigNoz."""
     with open(sys.argv[1], encoding="utf-8") as handle:
         config = json.load(handle)
-    if "--test-email" in sys.argv:
-        send_email(config["email"], "Test from the post-quantum check", "Warnings will reach you.")
-        return 0
-
     results = {label(target): check(target) for target in config["targets"]}
     for name, problems in results.items():
         print(f"{'FAIL' if problems else 'PASS'} {name} {'; '.join(problems)}".rstrip())
-    failed = [f"{name}: {'; '.join(problems)}" for name, problems in results.items() if problems]
 
-    status = 1 if failed else 0
+    status = 1 if any(results.values()) else 0
     try:
         send_metrics(config["otlp_endpoint"], results)
     except OSError as error:
         print(f"Could not send metrics: {error}", file=sys.stderr)
         status = 1
-    if failed:
-        subject = f"Post-quantum check: {len(failed)} of {len(results)} services need attention"
-        send_email(config["email"], subject, "\n".join(failed) + "\n")
     return status
 
 
