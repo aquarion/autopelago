@@ -2,9 +2,9 @@
 """Warn when a service stops preferring post-quantum key exchange.
 
 Reads a JSON config (see roles/atoll_pqc_check). Each check stops after the
-server's first handshake reply, so it never logs in. A service passes when it
-picks a post-quantum method for clients that offer one AND still accepts older,
-classical-only clients. Exits 1 if any service fails.
+server's first handshake reply, so it never logs in. A service passes when
+clients that support post-quantum key exchange get it AND older, classical-only
+clients are still accepted. Exits 1 if any service fails.
 """
 
 import json
@@ -140,18 +140,17 @@ def check_ssh(target):
         sock.sendall(b"SSH-2.0-pqc_check\r\n")
         length = struct.unpack(">I", receive(sock, 4))[0]
         packet = receive(sock, length)
+    if packet[1] != 20:
+        raise CheckError("did not start an SSH key exchange")
     # Padding length (1), message type (1), cookie (16), then the key exchange name-list.
     size = int.from_bytes(packet[18:22], "big")
     methods = packet[22 : 22 + size].decode().split(",")
-    quantum_safe = [name for name in methods if name.startswith(("mlkem", "sntrup"))]
-    if not quantum_safe:
+    # The client's order decides which method is used (RFC 4253 7.1), so offering one is enough.
+    if not any(name.startswith(("mlkem", "sntrup")) for name in methods):
         return ["offers no post-quantum key exchange"]
-    problems = []
-    if methods[0] not in quantum_safe:
-        problems.append(f"prefers classical {methods[0]} over post-quantum")
     if not any(name.startswith(("curve25519", "ecdh")) for name in methods):
-        problems.append("no longer offers classical key exchange, so old clients break")
-    return problems
+        return ["no longer offers classical key exchange, so old clients break"]
+    return []
 
 
 def check(target):
@@ -160,8 +159,9 @@ def check(target):
     for attempt in range(2):
         try:
             return run(target)
-        except (OSError, CheckError, struct.error, IndexError) as error:
-            failure = f"could not be checked: {error or type(error).__name__}"
+        # Replies are untrusted input: one odd service must not stop the others being reported.
+        except Exception as error:  # pylint: disable=broad-exception-caught
+            failure = f"could not be checked: {str(error) or type(error).__name__}"
         if attempt == 0:
             time.sleep(RETRY_DELAY)
     return [failure]
