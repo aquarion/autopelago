@@ -13,6 +13,7 @@ services:
         - ./keys/ssh_host_ed25519_key:/etc/ssh/ssh_host_ed25519_key
         - ./keys/ssh_host_rsa_key:/etc/ssh/ssh_host_rsa_key
         - ./bin/bind_mounts.sh:/etc/sftp.d/bind_mounts.sh:ro
+        - ./etc/sshd-penalties.conf:/etc/ssh/sshd_config.d/penalties.conf:ro
         - "{{ docker_root }}/sftp/home:/home:rw"
 {% for username, mounts in firth_sftp_docker_bind_mounts.items() %}
 {% for mount in mounts %}

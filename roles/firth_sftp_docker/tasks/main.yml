@@ -176,6 +176,14 @@
         group: "{{ firth_sftp_docker_group | default('sftp_docker') }}"
         mode: "0755"
 
+    - name: Configure sshd penalties for SFTP Docker container
+      ansible.builtin.copy:
+        src: sshd-penalties.conf
+        dest: "{{ docker_root }}/sftp/etc/sshd-penalties.conf"
+        owner: root
+        group: root
+        mode: "0644"
+
     - name: Template PHP-FPM pool configs for fpm-backed web users
       ansible.builtin.template:
         src: phpfpm-pool.conf.j2
