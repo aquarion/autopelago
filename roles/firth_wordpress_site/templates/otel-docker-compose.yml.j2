@@ -1,0 +1,24 @@
+# {{ ansible_managed }}
+name: wordpress-otel
+services:
+  collector:
+    image: "{{ firth_wordpress_site_otel_image }}"
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    restart: unless-stopped
+    # To reach SigNoz's localhost port, which the sites themselves can't.
+    network_mode: host
+    user: "{{ firth_wordpress_site_otel_uid }}:{{ firth_wordpress_site_log_gid }}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    volumes:
+      - ./config.yaml:/etc/otelcol-contrib/config.yaml:ro
+      - ./state:/var/lib/otelcol:rw
+      - /var/log/nginx:/var/log/nginx:ro
+      - {{ firth_wordpress_site_log_root }}:/var/log/wordpress_sites:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

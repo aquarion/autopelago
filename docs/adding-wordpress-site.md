@@ -57,6 +57,21 @@ Remove `live: false` and run the playbook again.
 
 ---
 
+## Monitoring in SigNoz
+
+Each site appears as the service `wordpress-<name>`, with no setup in WordPress:
+
+- **Traces:** one per PHP request, with the kind of page, status, number of database queries, peak memory, any fatal error, and the HTTP calls WordPress made. Time spent in individual database queries isn't recorded.
+- **Logs:** nginx access and error logs, and PHP errors. `log.source` is `nginx_access`, `nginx_error` or `php`. Access log lines are linked to their trace.
+
+Query strings are removed before anything reaches SigNoz, because they can hold password-reset keys and email addresses. The full URLs are only in `/var/log/nginx/wordpress_<name>.access.log`, which is JSON. PHP error messages are sent as they are.
+
+Traces come from `files/trace.php`, which is loaded before WordPress. It uses no libraries because the OpenTelemetry SDK shares packages with some plugins, and two versions of one can break a site. To turn traces off for a site, set `tracing: false`; its logs are still sent.
+
+Sites send traces to a collector in `{{ docker_root }}/wordpress-otel`, which passes them to SigNoz. They aren't on the `firth_services` network because the PHP-FPM ports there have no authentication: any container on it can run code in the others.
+
+---
+
 ## Moving a site from miscweb
 
 1. Define the site with `live: false` and run the role.

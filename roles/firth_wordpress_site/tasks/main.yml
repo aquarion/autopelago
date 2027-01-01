@@ -11,6 +11,16 @@
   tags:
     - firth_wordpress_site
 
+- name: Set up telemetry for WordPress sites
+  ansible.builtin.include_tasks:
+    file: telemetry.yml
+    apply:
+      tags:
+        - firth_wordpress_site
+  when: firth_wordpress_site_sites | length > 0
+  tags:
+    - firth_wordpress_site
+
 - name: Configure WordPress sites
   ansible.builtin.include_tasks:
     file: "{{ 'remove.yml' if (firth_wordpress_site_item.state | default('present')) == 'absent' else 'site.yml' }}"

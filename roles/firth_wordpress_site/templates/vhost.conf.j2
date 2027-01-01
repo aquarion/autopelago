@@ -31,7 +31,7 @@ server {
   disable_symlinks if_not_owner from=$document_root;
 
   error_log /var/log/nginx/wordpress_{{ firth_wordpress_site_ctx.name }}.error.log;
-  access_log /var/log/nginx/wordpress_{{ firth_wordpress_site_ctx.name }}.access.log;
+  access_log /var/log/nginx/wordpress_{{ firth_wordpress_site_ctx.name }}.access.log wordpress;
   add_header X-WhyAmI "wordpress {{ firth_wordpress_site_ctx.name }}";
   client_max_body_size {{ firth_wordpress_site_ctx.max_upload }};
 
@@ -60,6 +60,7 @@ server {
     fastcgi_param DOCUMENT_ROOT /var/www/html;
     fastcgi_param SCRIPT_FILENAME /var/www/html$fastcgi_script_name;
     fastcgi_pass unix:{{ firth_wordpress_site_ctx.dir }}/run/php.sock;
+    fastcgi_param REQUEST_ID $request_id;
     fastcgi_read_timeout 120s;
   }
 }

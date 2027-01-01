@@ -8,6 +8,7 @@ firth_wordpress_site_sites:
   #   ssl_snippet: example       # the ssl_snippet of its certificate in certbot.yml
   #   writable_paths: []         # optional - extra folders PHP can write to, on top of uploads
   #   private_paths: []          # optional - extra folders nginx should refuse to serve
+  #   tracing: true              # optional - false stops sending traces to SigNoz; logs are still sent
   #   max_children: 4            # optional - most requests PHP handles at once
   #   php_memory_limit: 256M     # optional
   #   container_memory: 768m     # optional

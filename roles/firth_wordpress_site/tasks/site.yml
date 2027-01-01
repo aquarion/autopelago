@@ -29,6 +29,7 @@
       php_memory_limit: "{{ firth_wordpress_site_item.php_memory_limit | default(firth_wordpress_site_php_memory_limit) }}"
       container_memory: "{{ firth_wordpress_site_item.container_memory | default(firth_wordpress_site_container_memory) }}"
       max_upload: "{{ firth_wordpress_site_item.max_upload | default(firth_wordpress_site_max_upload) }}"
+      tracing: "{{ firth_wordpress_site_item.tracing | default(firth_wordpress_site_tracing) | bool }}"
       writable_paths: "{{ (firth_wordpress_site_writable_paths + firth_wordpress_site_item.writable_paths | default([])) | unique }}"
       private_paths: "{{ (firth_wordpress_site_private_paths + firth_wordpress_site_item.private_paths | default([])) | unique }}"
 
@@ -80,6 +81,26 @@
     group: "{{ firth_wordpress_site_nginx_user }}"
     mode: "0750"
 
+# The directory is root's, so a site can add to its log but can't swap it for a
+# link to another file.
+- name: Create log directory for {{ firth_wordpress_site_ctx.name }}
+  ansible.builtin.file:
+    path: "{{ firth_wordpress_site_log_root }}/{{ firth_wordpress_site_ctx.name }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Create PHP log for {{ firth_wordpress_site_ctx.name }}
+  ansible.builtin.file:
+    path: "{{ firth_wordpress_site_log_root }}/{{ firth_wordpress_site_ctx.name }}/php.log"
+    state: touch
+    owner: "{{ firth_wordpress_site_ctx.user }}"
+    group: "{{ firth_wordpress_site_log_group }}"
+    mode: "0640"
+    access_time: preserve
+    modification_time: preserve
+
 # As the site's user, not root: these sit inside folders PHP can write to, and
 # root would follow a symlink planted there.
 - name: Create writable directories for {{ firth_wordpress_site_ctx.name }}
@@ -128,14 +149,14 @@
     firth_wordpress_site_uid: "{{ firth_wordpress_site_account.uid | default(65534) }}"
     firth_wordpress_site_gid: "{{ firth_wordpress_site_account.group | default(65534) }}"
 
-# Compose can't see changes inside a bind-mounted file, so a new pool config
-# needs the container recreating explicitly.
+# Compose can't see changes inside a bind-mounted file, so a new pool config or
+# tracer needs the container recreating explicitly.
 - name: Start PHP for {{ firth_wordpress_site_ctx.name }}
   community.docker.docker_compose_v2:
     project_src: "{{ firth_wordpress_site_ctx.dir }}"
     pull: always
     state: present
-    recreate: "{{ 'always' if firth_wordpress_site_pool.changed else 'auto' }}"
+    recreate: "{{ 'always' if (firth_wordpress_site_pool.changed or firth_wordpress_site_tracer.changed) else 'auto' }}"
   when: not ansible_check_mode
 
 - name: Wait for PHP socket for {{ firth_wordpress_site_ctx.name }}

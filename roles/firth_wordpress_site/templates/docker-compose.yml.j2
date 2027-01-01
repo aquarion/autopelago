@@ -18,6 +18,8 @@ services:
     volumes:
       - {{ firth_wordpress_site_ctx.dir }}/pool.conf:/usr/local/etc/php-fpm.d/zzz-site.conf:ro
       - {{ firth_wordpress_site_ctx.dir }}/run:/run/php:rw
+      - {{ firth_wordpress_site_log_root }}/{{ firth_wordpress_site_ctx.name }}:/var/log/php:rw
+      - {{ firth_wordpress_site_otel_root }}/trace.php:/opt/trace.php:ro
       # WordPress is read-only to PHP, apart from the writable paths below it.
       - {{ firth_wordpress_site_ctx.dir }}/htdocs:/var/www/html:ro
 {% for path in firth_wordpress_site_ctx.writable_paths %}

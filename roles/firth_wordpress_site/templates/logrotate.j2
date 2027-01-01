@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+{{ firth_wordpress_site_log_root }}/*/php.log {
+	daily
+	missingok
+	rotate 14
+	compress
+	delaycompress
+	notifempty
+	create
+}

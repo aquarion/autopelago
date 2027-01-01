@@ -37,6 +37,18 @@ firth_wordpress_site_disable_functions:
   - shell_exec
   - system
 
+# Traces and logs go to SigNoz through a collector shared by all the sites. It
+# listens on docker0, which every container can reach but the internet can't.
+firth_wordpress_site_tracing: true
+firth_wordpress_site_otel_root: "{{ docker_root }}/wordpress-otel"
+firth_wordpress_site_otel_image: otel/opentelemetry-collector-contrib:0.163.2
+firth_wordpress_site_otel_uid: 10001
+firth_wordpress_site_otel_listen: 172.17.0.1:4319
+firth_wordpress_site_otel_endpoint: http://127.0.0.1:4318
+firth_wordpress_site_log_root: /var/log/wordpress_sites
+# Group that can read nginx's logs.
+firth_wordpress_site_log_group: adm
+
 # MySQL admin login, used only for sites with a mysql block.
 firth_wordpress_site_mysql_login_host: 127.0.0.1
 firth_wordpress_site_mysql_login_user: root

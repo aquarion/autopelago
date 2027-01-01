@@ -16,6 +16,12 @@ pm.max_requests = 500
 ; nginx already keeps an access log.
 access.log = /dev/null
 
+php_admin_value[error_log] = /var/log/php/php.log
+{% if firth_wordpress_site_ctx.tracing %}
+php_admin_value[auto_prepend_file] = /opt/trace.php
+env[WP_TRACE_ENDPOINT] = http://{{ firth_wordpress_site_otel_listen }}/v1/traces
+env[WP_TRACE_SERVICE] = wordpress-{{ firth_wordpress_site_ctx.name }}
+{% endif %}
 php_admin_value[memory_limit] = {{ firth_wordpress_site_ctx.php_memory_limit }}
 php_admin_value[upload_max_filesize] = {{ firth_wordpress_site_ctx.max_upload }}
 php_admin_value[post_max_size] = {{ firth_wordpress_site_ctx.max_upload }}
