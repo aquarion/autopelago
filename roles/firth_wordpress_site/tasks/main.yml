@@ -1,0 +1,25 @@
+---
+# PHP is reached over unix sockets, so containers never need to talk to each
+# other. Inter-container traffic is off to stop one site probing another.
+- name: Create the WordPress sites network
+  community.docker.docker_network:
+    name: "{{ firth_wordpress_site_network }}"
+    driver_options:
+      com.docker.network.bridge.enable_icc: "false"
+    state: present
+  when: firth_wordpress_site_sites | length > 0
+  tags:
+    - firth_wordpress_site
+
+- name: Configure WordPress sites
+  ansible.builtin.include_tasks:
+    file: "{{ 'remove.yml' if (firth_wordpress_site_item.state | default('present')) == 'absent' else 'site.yml' }}"
+    apply:
+      tags:
+        - firth_wordpress_site
+  loop: "{{ firth_wordpress_site_sites }}"
+  loop_control:
+    loop_var: firth_wordpress_site_item
+    label: "{{ firth_wordpress_site_item.name }}"
+  tags:
+    - firth_wordpress_site

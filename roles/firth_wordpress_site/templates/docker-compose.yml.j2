@@ -1,0 +1,37 @@
+# {{ ansible_managed }}
+name: wordpress-{{ firth_wordpress_site_ctx.name }}
+services:
+  php:
+    image: "{{ firth_wordpress_site_ctx.image }}"
+    # Skips the image's own entrypoint, which would try to install WordPress.
+    entrypoint: ["docker-php-entrypoint"]
+    command: ["php-fpm"]
+    user: "{{ firth_wordpress_site_uid }}:{{ firth_wordpress_site_gid }}"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: {{ firth_wordpress_site_ctx.container_memory }}
+    pids_limit: 100
+    tmpfs:
+      - /tmp
+    volumes:
+      - {{ firth_wordpress_site_ctx.dir }}/pool.conf:/usr/local/etc/php-fpm.d/zzz-site.conf:ro
+      - {{ firth_wordpress_site_ctx.dir }}/run:/run/php:rw
+      # WordPress is read-only to PHP, apart from the writable paths below it.
+      - {{ firth_wordpress_site_ctx.dir }}/htdocs:/var/www/html:ro
+{% for path in firth_wordpress_site_ctx.writable_paths %}
+      - {{ firth_wordpress_site_ctx.dir }}/htdocs/{{ path }}:/var/www/html/{{ path }}:rw
+{% endfor %}
+    networks:
+      - wordpress_sites
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  wordpress_sites:
+    external: true
+    name: "{{ firth_wordpress_site_network }}"

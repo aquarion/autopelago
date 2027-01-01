@@ -1,0 +1,65 @@
+# {{ ansible_managed }}
+
+server {
+  listen 80;
+  listen [::]:80;
+  server_name {{ ([firth_wordpress_site_ctx.server_name] + firth_wordpress_site_ctx.aliases) | join(' ') }};
+  add_header X-WhyAmI "wordpress {{ firth_wordpress_site_ctx.name }} redirect";
+  return 301 https://{{ firth_wordpress_site_ctx.server_name }}$request_uri;
+}
+
+{% if firth_wordpress_site_ctx.aliases %}
+server {
+  listen 443 ssl proxy_protocol;
+  listen [::]:443 ssl proxy_protocol;
+  server_name {{ firth_wordpress_site_ctx.aliases | join(' ') }};
+  include /etc/nginx/snippets/ssl/{{ firth_wordpress_site_ctx.ssl_snippet }}_ssl.conf;
+  add_header X-WhyAmI "wordpress {{ firth_wordpress_site_ctx.name }} alias redirect";
+  return 301 https://{{ firth_wordpress_site_ctx.server_name }}$request_uri;
+}
+
+{% endif %}
+server {
+  listen 443 ssl proxy_protocol;
+  listen [::]:443 ssl proxy_protocol;
+  server_name {{ firth_wordpress_site_ctx.server_name }};
+  include /etc/nginx/snippets/ssl/{{ firth_wordpress_site_ctx.ssl_snippet }}_ssl.conf;
+
+  root {{ firth_wordpress_site_ctx.dir }}/htdocs;
+  index index.php index.html;
+  # Don't serve links PHP could plant in a writable folder to read other files.
+  disable_symlinks if_not_owner from=$document_root;
+
+  error_log /var/log/nginx/wordpress_{{ firth_wordpress_site_ctx.name }}.error.log;
+  access_log /var/log/nginx/wordpress_{{ firth_wordpress_site_ctx.name }}.access.log;
+  add_header X-WhyAmI "wordpress {{ firth_wordpress_site_ctx.name }}";
+  client_max_body_size {{ firth_wordpress_site_ctx.max_upload }};
+
+  include /etc/nginx/snippets/errors.conf;
+
+  # nginx ignores .htaccess, so the rules WordPress and its plugins would
+  # normally put there are below. Regex locations are tried in order: keep the
+  # denials above the PHP handler.
+{% for path in firth_wordpress_site_ctx.private_paths %}
+  location ^~ /{{ path }}/ { deny all; }
+{% endfor %}
+  location ^~ /.well-known/ { try_files $uri =404; }
+  location ~ /\. { deny all; }
+  location ~* ^/(?:{{ firth_wordpress_site_ctx.writable_paths | map('regex_escape') | join('|') }})/.*\.(?:php\d?|phtml|phar|phps|pht)(?:[./]|$) { deny all; }
+  location ~* ^/(?:wp-admin/includes|wp-includes/(?!js/tinymce/wp-tinymce\.php$)).*\.php$ { deny all; }
+  location ~* /wp-config[^/]*$ { deny all; }
+  location ~* \.(?:log|sql|bak|orig|old|swp|ini|sh|tar|tgz|gz|bz2)$ { deny all; }
+
+  location / {
+    try_files $uri $uri/ /index.php?$args;
+  }
+
+  location ~ \.php$ {
+    try_files $uri =404;
+    include fastcgi_params;
+    fastcgi_param DOCUMENT_ROOT /var/www/html;
+    fastcgi_param SCRIPT_FILENAME /var/www/html$fastcgi_script_name;
+    fastcgi_pass unix:{{ firth_wordpress_site_ctx.dir }}/run/php.sock;
+    fastcgi_read_timeout 120s;
+  }
+}

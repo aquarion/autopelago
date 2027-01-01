@@ -1,0 +1,27 @@
+---
+firth_wordpress_site_sites:
+  # - name: example              # system user becomes wp-example
+  #   state: present             # optional - absent takes the site offline but keeps its files and database
+  #   live: true                 # optional - false sets everything up without enabling the nginx vhost
+  #   server_name: example.com
+  #   aliases: [www.example.com] # optional - redirected to server_name; must be on the certificate
+  #   ssl_snippet: example       # the ssl_snippet of its certificate in certbot.yml
+  #   writable_paths: []         # optional - extra folders PHP can write to, on top of uploads
+  #   private_paths: []          # optional - extra folders nginx should refuse to serve
+  #   max_children: 4            # optional - most requests PHP handles at once
+  #   php_memory_limit: 256M     # optional
+  #   container_memory: 768m     # optional
+  #   max_upload: 64M            # optional
+  #   mysql:                     # optional - creates the database and user, not wp-config.php
+  #     db_name: example
+  #     db_user: example
+  #     db_password: "{{ vault_example_db_password }}"
+
+  # Not live yet: still served by the miscweb vhost until its files are moved.
+  - name: conterio
+    live: false
+    server_name: michael.conterio.co.uk
+    aliases: [www.michael.conterio.co.uk, conterio.co.uk, www.conterio.co.uk]
+    ssl_snippet: conterio
+    writable_paths:
+      - wp-content/boost-cache

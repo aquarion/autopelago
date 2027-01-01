@@ -1,0 +1,42 @@
+---
+# Sites to host - define in host_vars/firth.water.gkhs.net/wordpress_sites.yml.
+# See docs/adding-wordpress-site.md for the full walkthrough.
+firth_wordpress_site_sites: []
+firth_wordpress_site_root: "{{ docker_root }}/wordpress_sites"
+firth_wordpress_site_user_prefix: wp-
+firth_wordpress_site_network: wordpress_sites
+
+# Host user that nginx workers run as; needs to reach each site's PHP socket.
+firth_wordpress_site_nginx_user: www-data
+
+# Only the PHP in this image is used. WordPress itself is the site's own files.
+firth_wordpress_site_image: wordpress:php8.4-fpm-alpine
+
+# Per-site defaults, each overridable on the site itself.
+firth_wordpress_site_max_children: 4
+firth_wordpress_site_idle_timeout: 30s
+firth_wordpress_site_php_memory_limit: 256M
+firth_wordpress_site_container_memory: 768m
+firth_wordpress_site_max_upload: 64M
+
+# The only paths PHP can write to, relative to the WordPress root. nginx refuses
+# to run PHP from any of them.
+firth_wordpress_site_writable_paths:
+  - wp-content/uploads
+
+# Folders plugins protect with their own .htaccess, which nginx doesn't read.
+firth_wordpress_site_private_paths:
+  - wp-content/uploads/wpcf7_uploads
+  - wp-content/uploads/wpforms/cache
+
+firth_wordpress_site_disable_functions:
+  - exec
+  - passthru
+  - popen
+  - proc_open
+  - shell_exec
+  - system
+
+# MySQL admin login, used only for sites with a mysql block.
+firth_wordpress_site_mysql_login_host: 127.0.0.1
+firth_wordpress_site_mysql_login_user: root
