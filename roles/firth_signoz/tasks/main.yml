@@ -149,3 +149,6 @@
 
 - name: Deploy SigNoz MCP server
   ansible.builtin.import_tasks: mcp.yml
+
+- name: Manage SigNoz alerts
+  ansible.builtin.import_tasks: alerts.yml

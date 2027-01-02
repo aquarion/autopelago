@@ -50,8 +50,8 @@
       ]
     }
   },
-  "description": "A service stopped preferring post-quantum key exchange, stopped accepting classical clients, or could not be reached. Also fires if the daily check has not reported for about 26 hours. Enable once the check has been deployed and has reported.",
-  "disabled": true,
+  "description": "A service stopped preferring post-quantum key exchange, stopped accepting classical clients, or could not be reached. Also fires if the daily check has not reported for about 26 hours.",
+  "disabled": false,
   "evaluation": {
     "kind": "rolling",
     "spec": {

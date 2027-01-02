@@ -1,0 +1,65 @@
+---
+# Creates or updates one SigNoz alert rule per JSON file in files/alerts/,
+# matched by the rule's name ("alert"). Change the file, not the rule in the
+# SigNoz UI: an update replaces the whole rule.
+#
+# Nothing here deletes rules. After renaming an alert or removing its file, the
+# old rule stays in SigNoz until it is deleted there.
+#
+# The API calls are no_log because they carry the key, which also hides their
+# errors, so each is followed by an assert that reports the status instead.
+- name: Manage SigNoz alerts
+  tags: [firth_signoz, signoz_alerts]
+  become: false
+  block:
+    - name: Check SigNoz API key is set
+      ansible.builtin.assert:
+        that:
+          - firth_signoz_api_key is defined
+          - firth_signoz_api_key | length > 0
+        fail_msg: >-
+          firth_signoz_api_key must be defined in vault: a key for a SigNoz
+          service account with the signoz-editor role.
+        quiet: true
+
+    - name: List SigNoz alert rules
+      ansible.builtin.uri:
+        url: "{{ firth_signoz_api_url }}/api/v3/rules?limit=1000"
+        headers:
+          SIGNOZ-API-KEY: "{{ firth_signoz_api_key }}"
+        return_content: true
+      register: firth_signoz_rules
+      # SigNoz may still be starting if it has just been deployed.
+      until: firth_signoz_rules.status not in [-1, 502, 503]
+      retries: 12
+      delay: 5
+      failed_when: false
+      changed_when: false
+      check_mode: false
+      no_log: true
+
+    # SigNoz answers unknown API paths with 200 and its web page, so the body
+    # has to be checked too. Acting on a partial list would create duplicates.
+    - name: Check SigNoz alert rules were listed
+      ansible.builtin.assert:
+        that:
+          - firth_signoz_rules.status == 200
+          - firth_signoz_rules.json is defined
+          - firth_signoz_rules.json.data.rules is defined
+          - firth_signoz_rules.json.data.total == firth_signoz_rules.json.data.rules | length
+        fail_msg: >-
+          Could not list every SigNoz alert rule (HTTP status
+          {{ firth_signoz_rules.status }}). 401 means firth_signoz_api_key is
+          wrong or revoked; 200 means the API has changed or there are too many
+          rules for one page.
+        quiet: true
+
+    - name: Create or update each SigNoz alert
+      ansible.builtin.include_tasks:
+        file: alert.yml
+        apply:
+          tags: [firth_signoz, signoz_alerts]
+      loop: "{{ query('ansible.builtin.fileglob', role_path ~ '/files/alerts/*.json') | sort }}"
+      loop_control:
+        loop_var: firth_signoz_alert_file
+        label: "{{ firth_signoz_alert_file | basename }}"

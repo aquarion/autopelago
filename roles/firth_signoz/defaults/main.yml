@@ -28,3 +28,10 @@ firth_signoz_mcp_public_url: "https://signoz-mcp.svc.istic.systems"
 # per-user with their own SigNoz service-account key; no shared API key is stored
 # server-side. firth_signoz_mcp_oauth_token_secret (>= 32 bytes) must be set in vault.
 firth_signoz_mcp_log_level: info
+
+# Alert rules, one JSON definition per file in files/alerts/, kept in step over
+# the SigNoz API by tasks/alerts.yml. SigNoz's own port on the host is used, so
+# the key never leaves firth.
+# firth_signoz_api_key must be set in vault: a key for a SigNoz service account
+# with the signoz-editor role (viewer can read alerts but not create them).
+firth_signoz_api_url: "http://localhost:8080"

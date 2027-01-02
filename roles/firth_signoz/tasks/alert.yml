@@ -1,0 +1,80 @@
+---
+# One alert rule; included by alerts.yml for each definition file.
+- name: Create or update SigNoz alert
+  vars:
+    firth_signoz_alert: "{{ lookup('ansible.builtin.file', firth_signoz_alert_file) | from_json }}"
+    firth_signoz_alert_ids: >-
+      {{ firth_signoz_rules.json.data.rules
+         | selectattr('alert', 'equalto', firth_signoz_alert.alert)
+         | map(attribute='id') | list }}
+  block:
+    - name: Check SigNoz alert name is unique
+      ansible.builtin.assert:
+        that: firth_signoz_alert_ids | length <= 1
+        fail_msg: >-
+          SigNoz has {{ firth_signoz_alert_ids | length }} alert rules called
+          "{{ firth_signoz_alert.alert }}". Delete all but one.
+        quiet: true
+
+    - name: Read stored SigNoz alert
+      ansible.builtin.uri:
+        url: "{{ firth_signoz_api_url }}/api/v2/rules/{{ firth_signoz_alert_ids | first }}"
+        headers:
+          SIGNOZ-API-KEY: "{{ firth_signoz_api_key }}"
+      when: firth_signoz_alert_ids | length == 1
+      register: firth_signoz_stored_rule
+      failed_when: false
+      changed_when: false
+      check_mode: false
+      no_log: true
+
+    - name: Check stored SigNoz alert was read
+      ansible.builtin.assert:
+        that:
+          - firth_signoz_stored_rule.status == 200
+          - firth_signoz_stored_rule.json is defined
+          - firth_signoz_stored_rule.json.data is defined
+        fail_msg: >-
+          Could not read SigNoz alert "{{ firth_signoz_alert.alert }}"
+          (HTTP status {{ firth_signoz_stored_rule.status | default('none') }}).
+        quiet: true
+      when: firth_signoz_alert_ids | length == 1
+
+    - name: Save SigNoz alert
+      when: >-
+        firth_signoz_alert_ids | length == 0
+        or not (firth_signoz_alert | signoz_rule_matches(firth_signoz_stored_rule.json.data))
+      block:
+        # uri skips itself in check mode, which would hide the pending change.
+        - name: Report SigNoz alert that would be saved
+          ansible.builtin.debug:
+            msg: >-
+              Would {{ 'update' if firth_signoz_alert_ids else 'create' }}
+              SigNoz alert "{{ firth_signoz_alert.alert }}".
+          changed_when: true
+          when: ansible_check_mode
+
+        - name: Send SigNoz alert
+          ansible.builtin.uri:
+            url: "{{ firth_signoz_api_url }}/api/v2/rules{{ '/' ~ firth_signoz_alert_ids | first if firth_signoz_alert_ids else '' }}"
+            method: "{{ 'PUT' if firth_signoz_alert_ids else 'POST' }}"
+            headers:
+              SIGNOZ-API-KEY: "{{ firth_signoz_api_key }}"
+            body: "{{ firth_signoz_alert }}"
+            body_format: json
+            return_content: true
+          register: firth_signoz_saved_rule
+          failed_when: false
+          changed_when: firth_signoz_saved_rule.status in [201, 204]
+          no_log: true
+
+        - name: Check SigNoz alert was saved
+          ansible.builtin.assert:
+            that: firth_signoz_saved_rule.status in [201, 204]
+            fail_msg: >-
+              SigNoz did not save alert "{{ firth_signoz_alert.alert }}" (HTTP
+              status {{ firth_signoz_saved_rule.status }}):
+              {{ firth_signoz_saved_rule.content | default('', true) | truncate(500) }}
+              403 means the service account lacks the signoz-editor role.
+            quiet: true
+          when: not ansible_check_mode
