@@ -2,8 +2,8 @@
   "alert": "Post-quantum key exchange check",
   "alertType": "METRIC_BASED_ALERT",
   "annotations": {
-    "description": "Failing service: {{$target}}. If no service is named, the daily check has stopped reporting. For the reason, run on atoll: journalctl -u pqc-check.service -n 30",
-    "summary": "Post-quantum check needs attention"
+    "description": "If no service is named, the daily check has stopped reporting. For the reason, run on atoll: journalctl -u pqc-check.service -n 30",
+    "summary": "Post-quantum check needs attention: {{$target}}"
   },
   "condition": {
     "absentFor": 5,
@@ -42,6 +42,9 @@
       "kind": "basic",
       "spec": [
         {
+          "channels": [
+            "slack"
+          ],
           "matchType": "last",
           "name": "warning",
           "op": "below",
@@ -67,7 +70,7 @@
       "enabled": false,
       "interval": "24h"
     },
-    "usePolicy": true
+    "usePolicy": false
   },
   "ruleType": "threshold_rule",
   "schemaVersion": "v2alpha1"

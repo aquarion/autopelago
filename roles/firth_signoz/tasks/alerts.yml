@@ -1,36 +1,44 @@
 ---
-# Creates or updates one SigNoz alert rule per JSON file in files/alerts/,
-# matched by the rule's name ("alert"). Change the file, not the rule in the
-# SigNoz UI: an update replaces the whole rule.
+# Creates or updates SigNoz notification channels (firth_signoz_channels) and
+# one alert rule per JSON file in files/alerts/. Channels are matched by "name"
+# and alerts by "alert". Change them here, not in the SigNoz UI: an update
+# replaces the whole channel or rule.
 #
-# Nothing here deletes rules. After renaming an alert or removing its file, the
-# old rule stays in SigNoz until it is deleted there.
+# Channels come first, because an alert can only be saved once the channels it
+# names exist.
 #
-# The API calls are no_log because they carry the key, which also hides their
-# errors, so each is followed by an assert that reports the status instead.
-- name: Manage SigNoz alerts
+# Nothing here deletes anything. After renaming or removing a channel or alert,
+# the old one stays in SigNoz until it is deleted there.
+#
+# The API calls are no_log because they carry the key and webhook URLs, which
+# also hides their errors, so each is followed by an assert that reports the
+# status instead.
+- name: Manage SigNoz channels and alerts
   tags: [firth_signoz, signoz_alerts]
   become: false
   block:
-    - name: Check SigNoz API key is set
+    - name: Check SigNoz secrets are set
       ansible.builtin.assert:
         that:
           - firth_signoz_api_key is defined
           - firth_signoz_api_key | length > 0
+          - firth_signoz_slack_webhook_url is defined
+          - firth_signoz_slack_webhook_url is match('https://hooks\\.slack\\.com/services/\\S+$')
         fail_msg: >-
-          firth_signoz_api_key must be defined in vault: a key for a SigNoz
-          service account with the signoz-editor role.
+          Define both of these in vault. firth_signoz_api_key: a key for a
+          SigNoz service account with the signoz-admin role.
+          firth_signoz_slack_webhook_url: a Slack app's incoming
+          webhook, starting https://hooks.slack.com/services/.
         quiet: true
 
-    - name: List SigNoz alert rules
+    - name: List SigNoz notification channels
       ansible.builtin.uri:
-        url: "{{ firth_signoz_api_url }}/api/v3/rules?limit=1000"
+        url: "{{ firth_signoz_api_url }}/api/v2/notification_channels?limit=200"
         headers:
           SIGNOZ-API-KEY: "{{ firth_signoz_api_key }}"
-        return_content: true
-      register: firth_signoz_rules
+      register: firth_signoz_stored_channels
       # SigNoz may still be starting if it has just been deployed.
-      until: firth_signoz_rules.status not in [-1, 502, 503]
+      until: firth_signoz_stored_channels.status not in [-1, 502, 503]
       retries: 12
       delay: 5
       failed_when: false
@@ -40,25 +48,79 @@
 
     # SigNoz answers unknown API paths with 200 and its web page, so the body
     # has to be checked too. Acting on a partial list would create duplicates.
+    - name: Check SigNoz notification channels were listed
+      ansible.builtin.assert:
+        that:
+          - firth_signoz_stored_channels.status == 200
+          - firth_signoz_stored_channels.json is defined
+          - firth_signoz_stored_channels.json.data.channels is defined
+          - firth_signoz_stored_channels.json.data.total == firth_signoz_stored_channels.json.data.channels | length
+        fail_msg: >-
+          Could not list every SigNoz notification channel (HTTP status
+          {{ firth_signoz_stored_channels.status }}). 401 means
+          firth_signoz_api_key is wrong or revoked; 200 means the API has
+          changed or there are too many channels for one page.
+        quiet: true
+
+    - name: List SigNoz alert rules
+      ansible.builtin.uri:
+        url: "{{ firth_signoz_api_url }}/api/v3/rules?limit=1000"
+        headers:
+          SIGNOZ-API-KEY: "{{ firth_signoz_api_key }}"
+      register: firth_signoz_stored_rules
+      failed_when: false
+      changed_when: false
+      check_mode: false
+      no_log: true
+
     - name: Check SigNoz alert rules were listed
       ansible.builtin.assert:
         that:
-          - firth_signoz_rules.status == 200
-          - firth_signoz_rules.json is defined
-          - firth_signoz_rules.json.data.rules is defined
-          - firth_signoz_rules.json.data.total == firth_signoz_rules.json.data.rules | length
+          - firth_signoz_stored_rules.status == 200
+          - firth_signoz_stored_rules.json is defined
+          - firth_signoz_stored_rules.json.data.rules is defined
+          - firth_signoz_stored_rules.json.data.total == firth_signoz_stored_rules.json.data.rules | length
         fail_msg: >-
           Could not list every SigNoz alert rule (HTTP status
-          {{ firth_signoz_rules.status }}). 401 means firth_signoz_api_key is
-          wrong or revoked; 200 means the API has changed or there are too many
-          rules for one page.
+          {{ firth_signoz_stored_rules.status }}). 200 means the API has changed
+          or there are too many rules for one page.
         quiet: true
+
+    - name: Create or update each SigNoz notification channel
+      ansible.builtin.include_tasks:
+        file: api_object.yml
+        apply:
+          tags: [firth_signoz, signoz_alerts]
+      vars:
+        firth_signoz_object_label: 'notification channel "{{ firth_signoz_channel.name }}"'
+        firth_signoz_object_path: /api/v2/notification_channels
+        firth_signoz_object_ids: >-
+          {{ firth_signoz_stored_channels.json.data.channels
+             | selectattr('name', 'equalto', firth_signoz_channel.name)
+             | map(attribute='id') | list }}
+        firth_signoz_object_create: "{{ firth_signoz_channel }}"
+        # Only config can be changed once a channel exists.
+        firth_signoz_object_update: "{{ {'config': firth_signoz_channel.config} }}"
+      loop: "{{ firth_signoz_channels }}"
+      loop_control:
+        loop_var: firth_signoz_channel
+        label: "{{ firth_signoz_channel.name }}"
 
     - name: Create or update each SigNoz alert
       ansible.builtin.include_tasks:
-        file: alert.yml
+        file: api_object.yml
         apply:
           tags: [firth_signoz, signoz_alerts]
+      vars:
+        firth_signoz_alert: "{{ lookup('ansible.builtin.file', firth_signoz_alert_file) | from_json }}"
+        firth_signoz_object_label: 'alert "{{ firth_signoz_alert.alert }}"'
+        firth_signoz_object_path: /api/v2/rules
+        firth_signoz_object_ids: >-
+          {{ firth_signoz_stored_rules.json.data.rules
+             | selectattr('alert', 'equalto', firth_signoz_alert.alert)
+             | map(attribute='id') | list }}
+        firth_signoz_object_create: "{{ firth_signoz_alert }}"
+        firth_signoz_object_update: "{{ firth_signoz_alert }}"
       loop: "{{ query('ansible.builtin.fileglob', role_path ~ '/files/alerts/*.json') | sort }}"
       loop_control:
         loop_var: firth_signoz_alert_file
