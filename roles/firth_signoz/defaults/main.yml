@@ -28,3 +28,31 @@ firth_signoz_mcp_public_url: "https://signoz-mcp.svc.istic.systems"
 # per-user with their own SigNoz service-account key; no shared API key is stored
 # server-side. firth_signoz_mcp_oauth_token_secret (>= 32 bytes) must be set in vault.
 firth_signoz_mcp_log_level: info
+
+# Notification channels and alert rules, kept in step over the SigNoz API by
+# tasks/alerts.yml. Alerts are one JSON definition per file in files/alerts/.
+# SigNoz's own port on the host is used, so the key never leaves firth.
+# These must be set in vault:
+#   firth_signoz_api_key - key for a SigNoz service account with the
+#     signoz-admin role (editors can save alerts but not channels)
+#   firth_signoz_slack_webhook_url - incoming webhook from a Slack app
+#     (https://hooks.slack.com/services/...). It decides which Slack channel
+#     gets the messages. Workflow Builder webhooks (/triggers/) don't work.
+firth_signoz_api_url: "http://localhost:8080"
+# Bodies for POST /api/v2/notification_channels. Alerts send to a channel by
+# listing its name in condition.thresholds.spec[].channels. Leave displayName
+# out: it defaults to name and can't be changed later.
+# The message templates are SigNoz's (Go templates), hence raw. The
+# defaults leave out the alert's annotations and link to localhost. One message
+# covers everything an alert found: each finding's summary, then the description
+# once, so only the summary should name what failed.
+firth_signoz_channels:
+  - name: slack
+    config:
+      kind: slack
+      spec:
+        apiUrl: "{{ firth_signoz_slack_webhook_url }}"
+        sendResolved: true
+        title: "{% raw %}[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }}{% endraw %}"
+        titleLink: "{{ firth_signoz_mcp_signoz_url }}/alerts/overview?ruleId={% raw %}{{ .CommonLabels.ruleId }}{% endraw %}"
+        text: "{% raw %}{{ range .Alerts }}{{ .Annotations.summary }}\n{{ end }}{{ (index .Alerts 0).Annotations.description }}{% endraw %}"

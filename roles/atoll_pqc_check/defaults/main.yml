@@ -1,5 +1,5 @@
 ---
-# Warnings come from a SigNoz alert on pqc_check.pass: see docs/signoz/pqc-check-alert.json.
+# Warnings come from a SigNoz alert on pqc_check.pass: see roles/firth_signoz/files/alerts/pqc-check.json.
 atoll_pqc_check_otlp_endpoint: https://otel-agents.svc.istic.systems
 atoll_pqc_check_schedule: "*-*-* 07:00:00"
 
