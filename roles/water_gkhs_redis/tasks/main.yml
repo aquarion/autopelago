@@ -54,17 +54,43 @@
     # replaced the symlink with a standalone copy of the unit, so Redis had two
     # services competing for port 6379: one held it and the other restart-looped
     # (43k restarts on firth by 2026-12-24). The drop-in above replaces those
-    # settings; this removes the copy wherever it is still a regular file.
-    - name: Check for a standalone redis.service unit
+    # settings; this removes the copy and puts the symlink back.
+    - name: Check whether redis.service is the redis-server alias
       ansible.builtin.stat:
         path: /etc/systemd/system/redis.service
         follow: false
       register: water_gkhs_redis_alias_unit
 
-    - name: Remove standalone redis.service duplicating redis-server.service
-      ansible.builtin.file:
-        path: /etc/systemd/system/redis.service
-        state: absent
-      when: water_gkhs_redis_alias_unit.stat.exists and not water_gkhs_redis_alias_unit.stat.islnk
-      notify:
-        - Reload systemd
+    # Restoring the symlink comes last, so if any step fails the next run still
+    # finds it missing and tries again.
+    - name: Replace standalone redis.service with the redis-server alias
+      when: not (water_gkhs_redis_alias_unit.stat.islnk | default(false))
+      block:
+        # While the file still exists: if this copy is the one holding port
+        # 6379, deleting its unit file would leave it running.
+        - name: Stop and disable standalone redis.service
+          ansible.builtin.systemd_service:
+            name: redis.service
+            state: stopped
+            enabled: false
+          when: water_gkhs_redis_alias_unit.stat.exists
+
+        - name: Remove standalone redis.service
+          ansible.builtin.file:
+            path: /etc/systemd/system/redis.service
+            state: absent
+
+        # Restarted, not just started: both units use RuntimeDirectory=redis, so
+        # stopping the copy deletes /run/redis from under redis-server.
+        - name: Restart redis-server as the only Redis service
+          ansible.builtin.systemd_service:
+            name: redis-server.service
+            state: restarted
+            daemon_reload: true
+
+        # Not `enabled: true`, which does nothing when redis-server is already
+        # enabled and so would not recreate the alias.
+        - name: Restore the redis.service alias # noqa: command-instead-of-module
+          ansible.builtin.command:
+            cmd: systemctl reenable redis-server.service
+          changed_when: true
