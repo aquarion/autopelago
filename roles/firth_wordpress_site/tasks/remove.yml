@@ -1,0 +1,21 @@
+---
+# Takes a site offline. Its files, database and system user are left alone.
+- name: Remove nginx vhost for {{ firth_wordpress_site_item.name }}
+  ansible.builtin.file:
+    path: "/etc/nginx/{{ item }}/wordpress_{{ firth_wordpress_site_item.name }}.conf"
+    state: absent
+  loop:
+    - sites-enabled
+    - sites-available
+  notify: Reload Nginx
+
+- name: Check for a container definition for {{ firth_wordpress_site_item.name }}
+  ansible.builtin.stat:
+    path: "{{ firth_wordpress_site_root }}/{{ firth_wordpress_site_item.name }}/docker-compose.yml"
+  register: firth_wordpress_site_compose_file
+
+- name: Remove container for {{ firth_wordpress_site_item.name }}
+  community.docker.docker_compose_v2:
+    project_src: "{{ firth_wordpress_site_root }}/{{ firth_wordpress_site_item.name }}"
+    state: absent
+  when: firth_wordpress_site_compose_file.stat.exists

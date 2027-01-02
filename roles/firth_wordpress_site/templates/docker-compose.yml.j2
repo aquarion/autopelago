@@ -1,0 +1,47 @@
+# {{ ansible_managed }}
+name: wordpress-{{ firth_wordpress_site_ctx.name }}
+services:
+  php:
+    image: "{{ firth_wordpress_site_ctx.image }}"
+    # Skips the image's own entrypoint, which would try to install WordPress.
+    entrypoint: ["docker-php-entrypoint"]
+    command: ["php-fpm"]
+    user: "{{ firth_wordpress_site_uid }}:{{ firth_wordpress_site_gid }}"
+    restart: unless-stopped
+    # Recreate the container when any bind-mounted config file changes; Compose
+    # can't see the change in the file itself. See tasks/site.yml.
+    labels:
+      firth.config_hash: "{{ firth_wordpress_site_config_hash }}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: {{ firth_wordpress_site_ctx.container_memory }}
+    pids_limit: 100
+    tmpfs:
+      # noexec/nosuid/nodev so a writable path can't be used to run a planted
+      # binary or shared library (e.g. an LD_PRELOAD disable_functions bypass).
+      - /tmp:noexec,nosuid,nodev
+    volumes:
+      - {{ firth_wordpress_site_ctx.dir }}/pool.conf:/usr/local/etc/php-fpm.d/zzz-site.conf:ro
+      - {{ firth_wordpress_site_ctx.dir }}/run:/run/php:rw
+      - {{ firth_wordpress_site_log_root }}/{{ firth_wordpress_site_ctx.name }}:/var/log/php:rw
+      - {{ firth_wordpress_site_otel_root }}/wp-prepend.php:/opt/wp-prepend.php:ro
+      - {{ firth_wordpress_site_otel_root }}/trace.php:/opt/trace.php:ro
+      - {{ firth_wordpress_site_otel_root }}/mail.php:/opt/mail.php:ro
+      # WordPress is read-only to PHP, apart from the writable paths below it.
+      - {{ firth_wordpress_site_ctx.dir }}/htdocs:/var/www/html:ro
+{% for path in firth_wordpress_site_ctx.writable_paths %}
+      - {{ firth_wordpress_site_ctx.dir }}/htdocs/{{ path }}:/var/www/html/{{ path }}:rw
+{% endfor %}
+    networks:
+      - wordpress_sites
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  wordpress_sites:
+    external: true
+    name: "{{ firth_wordpress_site_network }}"

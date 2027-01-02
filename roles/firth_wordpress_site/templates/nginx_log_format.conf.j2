@@ -1,0 +1,14 @@
+# {{ ansible_managed }}
+# Read by the WordPress sites' OpenTelemetry collector, which needs these names.
+log_format wordpress escape=json '{'
+  '"time":"$msec",'
+  '"request_id":"$request_id",'
+  '"client.address":"$remote_addr",'
+  '"http.request.method":"$request_method",'
+  '"url.original":"$request_uri",'
+  '"http.response.status_code":"$status",'
+  '"http.response.body.size":$body_bytes_sent,'
+  '"http.server.request.duration":$request_time,'
+  '"http.request.header.referer":"$http_referer",'
+  '"user_agent.original":"$http_user_agent"'
+'}';

@@ -1,0 +1,106 @@
+# {{ ansible_managed }}
+receivers:
+  # Traces from the PHP containers.
+  otlp:
+    protocols:
+      http:
+        endpoint: "{{ firth_wordpress_site_otel_listen }}"
+
+  filelog/access:
+    include: [/var/log/nginx/wordpress_*.access.log]
+    include_file_path: true
+    storage: file_storage
+    operators:
+      - type: json_parser
+        on_error: drop
+        timestamp:
+          parse_from: attributes.time
+          layout_type: epoch
+          layout: s.ms
+        severity:
+          parse_from: attributes["http.response.status_code"]
+          mapping: { error: 5xx, warn: 4xx, info: [1xx, 2xx, 3xx] }
+        trace:
+          trace_id: { parse_from: attributes.request_id }
+      - { type: remove, field: attributes.time }
+      - { type: remove, field: attributes.request_id }
+      - { type: add, field: 'attributes["log.source"]', value: nginx_access }
+
+  filelog/nginx_error:
+    include: [/var/log/nginx/wordpress_*.error.log]
+    include_file_path: true
+    storage: file_storage
+    operators:
+      - type: regex_parser
+        regex: '^\S+ \S+ \[(?P<level>\w+)\]'
+        on_error: send_quiet
+        severity:
+          parse_from: attributes.level
+          mapping: { info: notice, error: [crit, alert], fatal: emerg }
+      - { type: remove, field: attributes.level, on_error: send_quiet }
+      - { type: add, field: 'attributes["log.source"]', value: nginx_error }
+
+  filelog/php:
+    include: [/var/log/wordpress_sites/*/php.log]
+    include_file_path: true
+    storage: file_storage
+    # Keeps stack traces together with the error they belong to.
+    multiline: { line_start_pattern: '^\[\d{2}-\w{3}-\d{4} ' }
+    operators:
+      - type: regex_parser
+        regex: 'PHP (?P<level>Fatal|Parse|Recoverable|Warning|Notice|Deprecated)'
+        on_error: send_quiet
+        severity:
+          parse_from: attributes.level
+          mapping: { error: [Fatal, Parse, Recoverable], warn: Warning, info: [Notice, Deprecated] }
+      - { type: remove, field: attributes.level, on_error: send_quiet }
+      - { type: add, field: 'attributes["log.source"]', value: php }
+
+processors:
+  # Query strings can hold password-reset keys and email addresses, so they stay
+  # in the log files on the server.
+  transform/logs:
+    error_mode: ignore
+    log_statements:
+      - context: log
+        statements:
+          - merge_maps(attributes, ExtractPatterns(attributes["log.file.path"], "(?:nginx/wordpress_|wordpress_sites/)(?P<site>[a-z0-9-]+)"), "upsert")
+          - set(attributes["service.name"], Concat(["wordpress", attributes["site"]], "-"))
+          - delete_key(attributes, "site")
+          - replace_pattern(attributes["http.request.header.referer"], "\\?.*$", "")
+          - set(attributes["url.path"], attributes["url.original"])
+          - replace_pattern(attributes["url.path"], "\\?.*$", "")
+          - delete_key(attributes, "url.original")
+          - set(attributes["http.response.status_code"], Int(attributes["http.response.status_code"]))
+          - set(body, Concat([attributes["http.request.method"], attributes["url.path"], attributes["http.response.status_code"]], " ")) where attributes["log.source"] == "nginx_access"
+          - replace_pattern(body, "\\?[^\\s\"]*", "") where attributes["log.source"] == "nginx_error"
+  # Makes service.name a property of the site rather than of each log line.
+  groupbyattrs:
+    keys: [service.name]
+  resource:
+    attributes:
+      - { key: host.name, value: "{{ inventory_hostname }}", action: upsert }
+      - { key: deployment.environment, value: production, action: upsert }
+  batch: {}
+
+exporters:
+  otlphttp:
+    endpoint: "{{ firth_wordpress_site_otel_endpoint }}"
+
+extensions:
+  file_storage:
+    directory: /var/lib/otelcol
+
+service:
+  extensions: [file_storage]
+  telemetry:
+    metrics: { level: none }
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [resource, batch]
+      exporters: [otlphttp]
+    logs:
+      receivers: [filelog/access, filelog/nginx_error, filelog/php]
+      processors: [transform/logs, groupbyattrs, resource, batch]
+      exporters: [otlphttp]

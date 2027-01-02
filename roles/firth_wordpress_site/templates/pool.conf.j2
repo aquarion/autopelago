@@ -1,0 +1,43 @@
+; PHP-FPM pool for {{ firth_wordpress_site_ctx.name }}
+; {{ ansible_managed }}
+; The pool is called www so these settings override the image's own www pool.
+; Sharing the name is safe: every site has its own container.
+[www]
+listen = /run/php/php.sock
+; Who can connect is controlled by the permissions on the socket's directory.
+listen.mode = 0666
+
+; No PHP workers run until a request arrives, and idle ones are stopped.
+pm = ondemand
+pm.max_children = {{ firth_wordpress_site_ctx.max_children }}
+pm.process_idle_timeout = {{ firth_wordpress_site_idle_timeout }}
+pm.max_requests = 500
+
+; nginx already keeps an access log.
+access.log = /dev/null
+
+php_admin_value[error_log] = /var/log/php/php.log
+; Loads the role's helpers (tracer, SMTP mail); each is a no-op unless its own
+; environment below is set.
+php_admin_value[auto_prepend_file] = /opt/wp-prepend.php
+{% if firth_wordpress_site_ctx.tracing %}
+env[WP_TRACE_ENDPOINT] = http://{{ firth_wordpress_site_otel_listen }}/v1/traces
+env[WP_TRACE_SERVICE] = wordpress-{{ firth_wordpress_site_ctx.name }}
+{% endif %}
+{% if firth_wordpress_site_ctx.mail_token %}
+env[WP_SMTP_HOST] = {{ firth_wordpress_site_mail_host }}
+env[WP_SMTP_PORT] = {{ firth_wordpress_site_mail_port }}
+env[WP_SMTP_USER] = {{ firth_wordpress_site_ctx.mail_token }}
+env[WP_SMTP_PASS] = {{ firth_wordpress_site_ctx.mail_token }}
+{% if firth_wordpress_site_ctx.mail_from %}
+env[WP_MAIL_FROM] = {{ firth_wordpress_site_ctx.mail_from }}
+{% endif %}
+{% if firth_wordpress_site_ctx.mail_from_name %}
+env[WP_MAIL_FROM_NAME] = {{ firth_wordpress_site_ctx.mail_from_name }}
+{% endif %}
+{% endif %}
+php_admin_value[memory_limit] = {{ firth_wordpress_site_ctx.php_memory_limit }}
+php_admin_value[upload_max_filesize] = {{ firth_wordpress_site_ctx.max_upload }}
+php_admin_value[post_max_size] = {{ firth_wordpress_site_ctx.max_upload }}
+php_admin_value[disable_functions] = {{ firth_wordpress_site_disable_functions | join(',') }}
+php_admin_flag[expose_php] = off

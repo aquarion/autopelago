@@ -94,6 +94,7 @@
     - firth_media_stack
     - getmail
     - firth_sftp_docker
+    - firth_wordpress_site
     - firth_elasticsearch
     - firth_signoz
     - otel_hostmetrics

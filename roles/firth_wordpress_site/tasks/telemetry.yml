@@ -1,0 +1,84 @@
+---
+# Sites send traces to this collector, not straight to SigNoz: that would mean
+# putting them on a network shared with other apps.
+- name: Create collector directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner | default('root') }}"
+    group: root
+    mode: "0755"
+  loop:
+    - path: "{{ firth_wordpress_site_log_root }}"
+    - path: "{{ firth_wordpress_site_otel_root }}"
+    - path: "{{ firth_wordpress_site_otel_root }}/state"
+      owner: "{{ firth_wordpress_site_otel_uid }}"
+  loop_control:
+    label: "{{ item.path }}"
+
+# Loaded before WordPress by auto_prepend_file (wp-prepend.php), which then
+# pulls in the tracer and the SMTP mailer when their environment is set.
+- name: Install the WordPress PHP prepend helpers
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ firth_wordpress_site_otel_root }}/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - wp-prepend.php
+    - trace.php
+    - mail.php
+  register: firth_wordpress_site_prepend_helpers
+
+- name: Template nginx log format for WordPress sites
+  ansible.builtin.template:
+    src: nginx_log_format.conf.j2
+    dest: /etc/nginx/conf.d/wordpress_log_format.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload Nginx
+
+- name: Rotate PHP logs for WordPress sites
+  ansible.builtin.template:
+    src: logrotate.j2
+    dest: /etc/logrotate.d/wordpress_sites
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Find the group that can read nginx logs
+  ansible.builtin.getent:
+    database: group
+    key: "{{ firth_wordpress_site_log_group }}"
+
+- name: Template collector config
+  ansible.builtin.template:
+    src: otel-config.yaml.j2
+    dest: "{{ firth_wordpress_site_otel_root }}/config.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+  register: firth_wordpress_site_otel_config
+
+- name: Template collector docker-compose.yml
+  ansible.builtin.template:
+    src: otel-docker-compose.yml.j2
+    dest: "{{ firth_wordpress_site_otel_root }}/docker-compose.yml"
+    owner: root
+    group: root
+    mode: "0644"
+    validate: docker compose -f %s config -q
+  vars:
+    firth_wordpress_site_log_gid: "{{ ansible_facts['getent_group'][firth_wordpress_site_log_group][1] }}"
+    # Folded into a container label so a changed config recreates the collector;
+    # Compose can't see the change in the bind-mounted file itself.
+    firth_wordpress_site_otel_config_hash: "{{ firth_wordpress_site_otel_config.checksum }}"
+
+- name: Start collector
+  community.docker.docker_compose_v2:
+    project_src: "{{ firth_wordpress_site_otel_root }}"
+    state: present
+    recreate: auto
+  when: not ansible_check_mode

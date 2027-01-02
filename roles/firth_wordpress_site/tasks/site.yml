@@ -1,0 +1,200 @@
+---
+- name: Check settings for {{ firth_wordpress_site_item.name }}
+  ansible.builtin.assert:
+    that:
+      - firth_wordpress_site_item.name is match('^[a-z][a-z0-9-]{0,27}$')
+      - firth_wordpress_site_item.server_name is defined
+      - firth_wordpress_site_item.ssl_snippet is defined
+      - >-
+        (firth_wordpress_site_item.writable_paths | default([])
+        + firth_wordpress_site_item.private_paths | default([]))
+        | reject('match', '^wp-content/[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*$') | list | length == 0
+    fail_msg: >-
+      Each site needs a name (lowercase letters, digits and hyphens, up to 28 characters),
+      a server_name and an ssl_snippet. Writable and private paths must be folders under wp-content/.
+    quiet: true
+
+- name: Set context for {{ firth_wordpress_site_item.name }}
+  ansible.builtin.set_fact:
+    firth_wordpress_site_ctx:
+      name: "{{ firth_wordpress_site_item.name }}"
+      user: "{{ firth_wordpress_site_user_prefix }}{{ firth_wordpress_site_item.name }}"
+      dir: "{{ firth_wordpress_site_root }}/{{ firth_wordpress_site_item.name }}"
+      live: "{{ firth_wordpress_site_item.live | default(true) | bool }}"
+      server_name: "{{ firth_wordpress_site_item.server_name }}"
+      aliases: "{{ firth_wordpress_site_item.aliases | default([]) }}"
+      ssl_snippet: "{{ firth_wordpress_site_item.ssl_snippet }}"
+      image: "{{ firth_wordpress_site_item.image | default(firth_wordpress_site_image) }}"
+      max_children: "{{ firth_wordpress_site_item.max_children | default(firth_wordpress_site_max_children) }}"
+      php_memory_limit: "{{ firth_wordpress_site_item.php_memory_limit | default(firth_wordpress_site_php_memory_limit) }}"
+      container_memory: "{{ firth_wordpress_site_item.container_memory | default(firth_wordpress_site_container_memory) }}"
+      max_upload: "{{ firth_wordpress_site_item.max_upload | default(firth_wordpress_site_max_upload) }}"
+      tracing: "{{ firth_wordpress_site_item.tracing | default(firth_wordpress_site_tracing) | bool }}"
+      mail_token: "{{ firth_wordpress_site_item.mail_token | default(firth_wordpress_site_mail_token) }}"
+      mail_from: "{{ firth_wordpress_site_item.from_address | default('') }}"
+      mail_from_name: "{{ firth_wordpress_site_item.from_name | default('') }}"
+      writable_paths: "{{ (firth_wordpress_site_writable_paths + firth_wordpress_site_item.writable_paths | default([])) | unique }}"
+      private_paths: "{{ (firth_wordpress_site_private_paths + firth_wordpress_site_item.private_paths | default([])) | unique }}"
+
+- name: Provision database for {{ firth_wordpress_site_ctx.name }}
+  ansible.builtin.include_tasks:
+    file: mysql.yml
+    apply:
+      tags:
+        - firth_wordpress_site
+  when: firth_wordpress_site_item.mysql is defined
+
+- name: Create system user for {{ firth_wordpress_site_ctx.name }}
+  ansible.builtin.user:
+    name: "{{ firth_wordpress_site_ctx.user }}"
+    system: true
+    home: "/var/lib/{{ firth_wordpress_site_ctx.user }}"
+    create_home: true
+    shell: /usr/sbin/nologin
+    state: present
+  register: firth_wordpress_site_account
+
+# Root-owned, so the site's own user can't change its container settings.
+- name: Create site directory for {{ firth_wordpress_site_ctx.name }}
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ firth_wordpress_site_root }}"
+    - "{{ firth_wordpress_site_ctx.dir }}"
+
+- name: Create WordPress directory for {{ firth_wordpress_site_ctx.name }}
+  ansible.builtin.file:
+    path: "{{ firth_wordpress_site_ctx.dir }}/htdocs"
+    state: directory
+    owner: "{{ firth_wordpress_site_ctx.user }}"
+    group: "{{ firth_wordpress_site_nginx_user }}"
+    mode: "0755"
+
+# One socket directory per site, not a shared one: a container that could see
+# another site's socket could run PHP as that site.
+- name: Create socket directory for {{ firth_wordpress_site_ctx.name }}
+  ansible.builtin.file:
+    path: "{{ firth_wordpress_site_ctx.dir }}/run"
+    state: directory
+    owner: "{{ firth_wordpress_site_ctx.user }}"
+    group: "{{ firth_wordpress_site_nginx_user }}"
+    mode: "0750"
+
+# The directory is root's, so a site can add to its log but can't swap it for a
+# link to another file.
+- name: Create log directory for {{ firth_wordpress_site_ctx.name }}
+  ansible.builtin.file:
+    path: "{{ firth_wordpress_site_log_root }}/{{ firth_wordpress_site_ctx.name }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Create PHP log for {{ firth_wordpress_site_ctx.name }}
+  ansible.builtin.file:
+    path: "{{ firth_wordpress_site_log_root }}/{{ firth_wordpress_site_ctx.name }}/php.log"
+    state: touch
+    owner: "{{ firth_wordpress_site_ctx.user }}"
+    group: "{{ firth_wordpress_site_log_group }}"
+    mode: "0640"
+    access_time: preserve
+    modification_time: preserve
+
+# As the site's user, not root: these sit inside folders PHP can write to, and
+# root would follow a symlink planted there.
+- name: Create writable directories for {{ firth_wordpress_site_ctx.name }}
+  ansible.builtin.command:
+    argv: [mkdir, -p, -v, "{{ firth_wordpress_site_ctx.dir }}/htdocs/{{ item }}"]
+  become: true
+  become_user: "{{ firth_wordpress_site_ctx.user }}"
+  loop: "{{ firth_wordpress_site_ctx.writable_paths }}"
+  register: firth_wordpress_site_writable
+  changed_when: firth_wordpress_site_writable.stdout | length > 0
+  when: not ansible_check_mode # the user may not exist yet
+
+- name: Check for wp-config.php for {{ firth_wordpress_site_ctx.name }}
+  ansible.builtin.stat:
+    path: "{{ firth_wordpress_site_ctx.dir }}/htdocs/wp-config.php"
+    follow: false
+  register: firth_wordpress_site_wp_config
+
+- name: Keep wp-config.php private for {{ firth_wordpress_site_ctx.name }}
+  ansible.builtin.file:
+    path: "{{ firth_wordpress_site_ctx.dir }}/htdocs/wp-config.php"
+    owner: "{{ firth_wordpress_site_ctx.user }}"
+    mode: "0600"
+    follow: false
+  when: firth_wordpress_site_wp_config.stat.isreg | default(false)
+
+- name: Template PHP-FPM pool for {{ firth_wordpress_site_ctx.name }}
+  ansible.builtin.template:
+    src: pool.conf.j2
+    dest: "{{ firth_wordpress_site_ctx.dir }}/pool.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  register: firth_wordpress_site_pool
+
+- name: Template docker-compose.yml for {{ firth_wordpress_site_ctx.name }}
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ firth_wordpress_site_ctx.dir }}/docker-compose.yml"
+    owner: root
+    group: root
+    mode: "0644"
+    validate: docker compose -f %s config -q
+  vars:
+    # Unknown on a first run in check mode, when the user doesn't exist yet.
+    firth_wordpress_site_uid: "{{ firth_wordpress_site_account.uid | default(65534) }}"
+    firth_wordpress_site_gid: "{{ firth_wordpress_site_account.group | default(65534) }}"
+    # Compose can't see changes inside a bind-mounted file, so the checksums of
+    # the mounted config are folded into a container label. When any of them
+    # change the label changes, and `recreate: auto` then recreates the
+    # container. This survives a later run even if this one fails before the
+    # container is recreated, which a check on this run's `changed` would not.
+    firth_wordpress_site_config_hash: >-
+      {{ (firth_wordpress_site_pool.checksum
+      ~ (firth_wordpress_site_prepend_helpers.results | map(attribute='checksum') | join(''))) | hash('sha1') }}
+
+- name: Start PHP for {{ firth_wordpress_site_ctx.name }}
+  community.docker.docker_compose_v2:
+    project_src: "{{ firth_wordpress_site_ctx.dir }}"
+    pull: always
+    state: present
+    recreate: auto
+  when: not ansible_check_mode
+
+- name: Wait for PHP socket for {{ firth_wordpress_site_ctx.name }}
+  ansible.builtin.wait_for:
+    path: "{{ firth_wordpress_site_ctx.dir }}/run/php.sock"
+    timeout: 30
+  when: not ansible_check_mode
+
+- name: Template nginx vhost for {{ firth_wordpress_site_ctx.name }}
+  ansible.builtin.template:
+    src: vhost.conf.j2
+    dest: "/etc/nginx/sites-available/wordpress_{{ firth_wordpress_site_ctx.name }}.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload Nginx
+
+- name: Enable nginx vhost for {{ firth_wordpress_site_ctx.name }}
+  ansible.builtin.file:
+    path: "/etc/nginx/sites-enabled/wordpress_{{ firth_wordpress_site_ctx.name }}.conf"
+    src: "../sites-available/wordpress_{{ firth_wordpress_site_ctx.name }}.conf"
+    state: link
+    force: "{{ ansible_check_mode }}"
+  when: firth_wordpress_site_ctx.live
+  notify: Reload Nginx
+
+- name: Disable nginx vhost for {{ firth_wordpress_site_ctx.name }}
+  ansible.builtin.file:
+    path: "/etc/nginx/sites-enabled/wordpress_{{ firth_wordpress_site_ctx.name }}.conf"
+    state: absent
+  when: not firth_wordpress_site_ctx.live
+  notify: Reload Nginx
