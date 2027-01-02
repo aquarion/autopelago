@@ -1,0 +1,28 @@
+---
+# Warnings come from a SigNoz alert on pqc_check.pass: see docs/signoz/pqc-check-alert.json.
+atoll_pqc_check_otlp_endpoint: https://otel-agents.svc.istic.systems
+atoll_pqc_check_schedule: "*-*-* 07:00:00"
+
+# Both servers run fail2ban, so keep this to one entry per service rather than one per site:
+# the sites on a server share its nginx key exchange settings. Use the public site name, not
+# firth.istic.systems, for firth's websites: its nginx only answers the load balancer.
+# type: tls (TLS from the first byte), imap (STARTTLS) or ssh.
+atoll_pqc_check_targets:
+  - { type: tls, host: www.istic.net, port: 443 }
+  - { type: tls, host: live.aquarionics.com, port: 443 }
+  - { type: tls, host: www.carcosadreams.com, port: 443 }
+  - { type: tls, host: flix.aquarionics.com, port: 443 }
+  - { type: tls, host: socksandpuppets.com, port: 443 }
+  - { type: tls, host: voyeur.istic.net, port: 443 }
+  - { type: tls, host: ws.voyeur.istic.net, port: 443 }
+  - { type: tls, host: voyeur.istic.dev, port: 443 }
+  - { type: tls, host: firth.istic.systems, port: 8443 }
+  - { type: imap, host: firth.istic.systems, port: 143 }
+  - { type: tls, host: firth.istic.systems, port: 993 }
+  - { type: tls, host: firth.istic.systems, port: 995 }
+  - { type: imap, host: atoll.istic.systems, port: 143 }
+  - { type: tls, host: atoll.istic.systems, port: 993 }
+  - { type: tls, host: atoll.istic.systems, port: 995 }
+  - { type: ssh, host: firth.istic.systems, port: 22 }
+  - { type: ssh, host: atoll.istic.systems, port: 22 }
+  - { type: ssh, host: firth.istic.systems, port: 2222 } # SFTP container
