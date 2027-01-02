@@ -8,7 +8,7 @@ What a site's PHP can do is deliberately limited:
 
 - WordPress, plugins and themes are mounted read-only. PHP can only write to `wp-content/uploads` and any `writable_paths` you add.
 - nginx never runs PHP from a writable path.
-- It can't see other sites' files or sockets, or start shell commands.
+- It can't see other sites' files or sockets. Starting shell commands is blocked too (`disable_functions`, dropped capabilities, `no-new-privileges`, and a `noexec` `/tmp`), though a determined attacker with code execution and a writable path is not fully contained — add `putenv` to `firth_wordpress_site_disable_functions` for a site whose plugins don't need it.
 
 The trade-off is that **nothing can be installed, updated or edited from the WordPress dashboard**. Updates are run from the host with `wp`, as the site's user.
 
@@ -57,6 +57,20 @@ Remove `live: false` and run the playbook again.
 
 ---
 
+## Email
+
+The PHP container has no local mail server, and the host's exim only listens on localhost, so WordPress's default `mail()` can't send — password resets and contact-form mail would be lost. `wp_mail()` is instead routed over SMTP to Postmark by `files/mail.php`, which loads before WordPress.
+
+This is off until a token is set. To turn it on:
+
+1. Put a Postmark Server API Token in a `*.vault.yml` file on firth, e.g. `vault_wordpress_postmark_token`.
+2. Point `firth_wordpress_site_mail_token` at it (shared across all sites), or set `mail_token` on a single site.
+3. Set `from_address` (and optionally `from_name`) per site to a sender Postmark has verified for that domain. Without it, WordPress's default `wordpress@<domain>` is used, which Postmark will reject unless that sender is verified.
+
+The token is passed to PHP as an environment variable in the FPM pool, not written into any WordPress file. A plugin's own SMTP settings, if a site has one, still take precedence.
+
+---
+
 ## Monitoring in SigNoz
 
 Each site appears as the service `wordpress-<name>`, with no setup in WordPress:
@@ -85,7 +99,13 @@ Sites send traces to a collector in `{{ docker_root }}/wordpress-otel`, which pa
    ```
 
 5. In one commit, remove `live: false` and delete the site's names and `server` blocks from `roles/firth_nginx/templates/vhosts/miscweb`. If both define the same name, nginx ignores one of them.
-6. Repeat step 4 to pick up recent uploads, then run the playbook with `--tags nginx,firth_wordpress_site`.
+6. Re-sync **only the uploads** to pick up recent ones, so the `wp-config.php` edited in step 4 isn't overwritten with the old one:
+
+   ```bash
+   sudo rsync -a {{ docker_root }}/miscweb/hosts/example.com/htdocs/wp-content/uploads/ {{ docker_root }}/wordpress_sites/example/htdocs/wp-content/uploads/
+   ```
+
+   Then run the playbook with `--tags nginx,firth_wordpress_site`.
 7. Check the site, including logging in and uploading an image.
 8. Move the old directory out of `miscweb/hosts`, so there's only one copy for update scripts to find.
 

@@ -37,6 +37,16 @@ firth_wordpress_site_disable_functions:
   - shell_exec
   - system
 
+# Outbound mail. The PHP container has no local mailer and the host's exim only
+# listens on localhost, so WordPress's default mail() can't send. wp_mail() is
+# routed over SMTP instead (see files/mail.php). Leave the token empty to leave
+# mail untouched; a site then keeps WordPress's own (non-working) mail().
+firth_wordpress_site_mail_host: smtp.postmarkapp.com
+firth_wordpress_site_mail_port: 587
+# Postmark Server API Token, used as both SMTP username and password. Put it in
+# a *.vault.yml file and point this at it, e.g. "{{ vault_wordpress_postmark_token }}".
+firth_wordpress_site_mail_token: ""
+
 # Traces and logs go to SigNoz through a collector shared by all the sites. It
 # listens on docker0, which every container can reach but the internet can't.
 firth_wordpress_site_tracing: true

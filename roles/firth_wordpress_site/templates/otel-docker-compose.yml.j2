@@ -5,6 +5,9 @@ services:
     image: "{{ firth_wordpress_site_otel_image }}"
     command: ["--config=/etc/otelcol-contrib/config.yaml"]
     restart: unless-stopped
+    # Recreate when the bind-mounted config changes (Compose can't see it).
+    labels:
+      firth.config_hash: "{{ firth_wordpress_site_otel_config_hash }}"
     # To reach SigNoz's localhost port, which the sites themselves can't.
     network_mode: host
     user: "{{ firth_wordpress_site_otel_uid }}:{{ firth_wordpress_site_log_gid }}"

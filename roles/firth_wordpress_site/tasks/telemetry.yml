@@ -16,14 +16,20 @@
   loop_control:
     label: "{{ item.path }}"
 
-- name: Install the WordPress tracer
+# Loaded before WordPress by auto_prepend_file (wp-prepend.php), which then
+# pulls in the tracer and the SMTP mailer when their environment is set.
+- name: Install the WordPress PHP prepend helpers
   ansible.builtin.copy:
-    src: trace.php
-    dest: "{{ firth_wordpress_site_otel_root }}/trace.php"
+    src: "{{ item }}"
+    dest: "{{ firth_wordpress_site_otel_root }}/{{ item }}"
     owner: root
     group: root
     mode: "0644"
-  register: firth_wordpress_site_tracer
+  loop:
+    - wp-prepend.php
+    - trace.php
+    - mail.php
+  register: firth_wordpress_site_prepend_helpers
 
 - name: Template nginx log format for WordPress sites
   ansible.builtin.template:
@@ -66,10 +72,13 @@
     validate: docker compose -f %s config -q
   vars:
     firth_wordpress_site_log_gid: "{{ ansible_facts['getent_group'][firth_wordpress_site_log_group][1] }}"
+    # Folded into a container label so a changed config recreates the collector;
+    # Compose can't see the change in the bind-mounted file itself.
+    firth_wordpress_site_otel_config_hash: "{{ firth_wordpress_site_otel_config.checksum }}"
 
 - name: Start collector
   community.docker.docker_compose_v2:
     project_src: "{{ firth_wordpress_site_otel_root }}"
     state: present
-    recreate: "{{ 'always' if firth_wordpress_site_otel_config.changed else 'auto' }}"
+    recreate: auto
   when: not ansible_check_mode

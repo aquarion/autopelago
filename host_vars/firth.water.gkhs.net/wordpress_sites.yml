@@ -9,6 +9,9 @@ firth_wordpress_site_sites:
   #   writable_paths: []         # optional - extra folders PHP can write to, on top of uploads
   #   private_paths: []          # optional - extra folders nginx should refuse to serve
   #   tracing: true              # optional - false stops sending traces to SigNoz; logs are still sent
+  #   from_address: "wordpress@example.com"  # optional - default sender for wp_mail(); must be a sender Postmark has verified
+  #   from_name: "Example"       # optional - default sender name
+  #   mail_token: "{{ vault_example_postmark_token }}"  # optional - per-site Postmark token; defaults to firth_wordpress_site_mail_token
   #   max_children: 4            # optional - most requests PHP handles at once
   #   php_memory_limit: 256M     # optional
   #   container_memory: 768m     # optional

@@ -17,10 +17,24 @@ pm.max_requests = 500
 access.log = /dev/null
 
 php_admin_value[error_log] = /var/log/php/php.log
+; Loads the role's helpers (tracer, SMTP mail); each is a no-op unless its own
+; environment below is set.
+php_admin_value[auto_prepend_file] = /opt/wp-prepend.php
 {% if firth_wordpress_site_ctx.tracing %}
-php_admin_value[auto_prepend_file] = /opt/trace.php
 env[WP_TRACE_ENDPOINT] = http://{{ firth_wordpress_site_otel_listen }}/v1/traces
 env[WP_TRACE_SERVICE] = wordpress-{{ firth_wordpress_site_ctx.name }}
+{% endif %}
+{% if firth_wordpress_site_ctx.mail_token %}
+env[WP_SMTP_HOST] = {{ firth_wordpress_site_mail_host }}
+env[WP_SMTP_PORT] = {{ firth_wordpress_site_mail_port }}
+env[WP_SMTP_USER] = {{ firth_wordpress_site_ctx.mail_token }}
+env[WP_SMTP_PASS] = {{ firth_wordpress_site_ctx.mail_token }}
+{% if firth_wordpress_site_ctx.mail_from %}
+env[WP_MAIL_FROM] = {{ firth_wordpress_site_ctx.mail_from }}
+{% endif %}
+{% if firth_wordpress_site_ctx.mail_from_name %}
+env[WP_MAIL_FROM_NAME] = {{ firth_wordpress_site_ctx.mail_from_name }}
+{% endif %}
 {% endif %}
 php_admin_value[memory_limit] = {{ firth_wordpress_site_ctx.php_memory_limit }}
 php_admin_value[upload_max_filesize] = {{ firth_wordpress_site_ctx.max_upload }}
