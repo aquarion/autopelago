@@ -1,0 +1,84 @@
+---
+# Creates one object in SigNoz, or updates it if it differs; included by
+# alerts.yml for each notification channel and alert, which sets:
+#   firth_signoz_object_label  - what to call it in messages
+#   firth_signoz_object_path   - API path of the collection
+#   firth_signoz_object_ids    - ids of the stored objects with its name
+#   firth_signoz_object_create - body to create it with
+#   firth_signoz_object_update - body to update it with, and to compare
+- name: Check SigNoz object is unique
+  ansible.builtin.assert:
+    that: firth_signoz_object_ids | length <= 1
+    fail_msg: >-
+      SigNoz has {{ firth_signoz_object_ids | length }} copies of
+      {{ firth_signoz_object_label }}. Delete all but one.
+    quiet: true
+
+- name: Read stored SigNoz object
+  ansible.builtin.uri:
+    url: "{{ firth_signoz_api_url }}{{ firth_signoz_object_path }}/{{ firth_signoz_object_ids | first }}"
+    headers:
+      SIGNOZ-API-KEY: "{{ firth_signoz_api_key }}"
+  when: firth_signoz_object_ids | length == 1
+  register: firth_signoz_stored_object
+  failed_when: false
+  changed_when: false
+  check_mode: false
+  no_log: true
+
+- name: Check stored SigNoz object was read
+  ansible.builtin.assert:
+    that:
+      - firth_signoz_stored_object.status == 200
+      - firth_signoz_stored_object.json is defined
+      - firth_signoz_stored_object.json.data is defined
+    fail_msg: >-
+      Could not read SigNoz {{ firth_signoz_object_label }} (HTTP status
+      {{ firth_signoz_stored_object.status | default('none') }}).
+    quiet: true
+  when: firth_signoz_object_ids | length == 1
+
+- name: Save SigNoz object
+  when: >-
+    firth_signoz_object_ids | length == 0
+    or not (firth_signoz_object_update | signoz_matches(firth_signoz_stored_object.json.data))
+  block:
+    # uri skips itself in check mode, which would hide the pending change.
+    - name: Report SigNoz object that would be saved
+      ansible.builtin.debug:
+        msg: >-
+          Would {{ 'update' if firth_signoz_object_ids else 'create' }}
+          SigNoz {{ firth_signoz_object_label }}.
+      changed_when: true
+      when: ansible_check_mode
+
+    - name: Send SigNoz object
+      ansible.builtin.uri:
+        url: >-
+          {{ firth_signoz_api_url }}{{ firth_signoz_object_path
+          }}{{ '/' ~ firth_signoz_object_ids | first if firth_signoz_object_ids else '' }}
+        method: "{{ 'PUT' if firth_signoz_object_ids else 'POST' }}"
+        headers:
+          SIGNOZ-API-KEY: "{{ firth_signoz_api_key }}"
+        body: "{{ firth_signoz_object_update if firth_signoz_object_ids else firth_signoz_object_create }}"
+        body_format: json
+      register: firth_signoz_saved_object
+      failed_when: false
+      changed_when: >-
+        firth_signoz_saved_object.status in [201, 204]
+        or (firth_signoz_saved_object.status == 200 and firth_signoz_saved_object.json is defined)
+      no_log: true
+
+    # Creating answers 201; updating answers 204 (alerts) or 200 (channels).
+    # SigNoz's error message can quote a webhook URL, so URLs are cut from it.
+    - name: Check SigNoz object was saved
+      ansible.builtin.assert:
+        that: firth_signoz_saved_object is changed
+        fail_msg: >-
+          SigNoz did not save {{ firth_signoz_object_label }} (HTTP status
+          {{ firth_signoz_saved_object.status }}):
+          {{ (firth_signoz_saved_object.json | default({})).error.message | default('no message')
+             | regex_replace('https?:.*', '[URL hidden]') }}.
+          403 means the service account lacks the signoz-admin role.
+        quiet: true
+      when: not ansible_check_mode
