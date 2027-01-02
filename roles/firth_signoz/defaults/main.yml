@@ -42,7 +42,7 @@ firth_signoz_api_url: "http://localhost:8080"
 # Bodies for POST /api/v2/notification_channels. Alerts send to a channel by
 # listing its name in condition.thresholds.spec[].channels. Leave displayName
 # out: it defaults to name and can't be changed later.
-# The message templates are SigNoz's (Go templates), hence !unsafe and raw. The
+# The message templates are SigNoz's (Go templates), hence raw. The
 # defaults leave out the alert's annotations and link to localhost. One message
 # covers everything an alert found: each finding's summary, then the description
 # once, so only the summary should name what failed.
@@ -53,6 +53,6 @@ firth_signoz_channels:
       spec:
         apiUrl: "{{ firth_signoz_slack_webhook_url }}"
         sendResolved: true
-        title: !unsafe "[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }}"
+        title: "{% raw %}[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }}{% endraw %}"
         titleLink: "{{ firth_signoz_mcp_signoz_url }}/alerts/overview?ruleId={% raw %}{{ .CommonLabels.ruleId }}{% endraw %}"
-        text: !unsafe "{{ range .Alerts }}{{ .Annotations.summary }}\n{{ end }}{{ (index .Alerts 0).Annotations.description }}"
+        text: "{% raw %}{{ range .Alerts }}{{ .Annotations.summary }}\n{{ end }}{{ (index .Alerts 0).Annotations.description }}{% endraw %}"
