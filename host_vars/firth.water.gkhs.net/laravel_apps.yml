@@ -74,6 +74,8 @@ firth_laravel_app_apps:
     github_deploy_token: "{{ laravel_apps_deploy_token_istic }}"
     ghcr_username: "{{ ghcr_username }}"
     ghcr_token: "{{ ghcr_token }}"
+    additional_env:
+      LUDOISTIC_API_SECRET: "{{ firth_alchemistic_ludoistic_secret }}"
     mysql:
       db_name: "{{ firth_alchemistic_db_name }}"
       db_user: "{{ firth_alchemistic_db_user }}"
